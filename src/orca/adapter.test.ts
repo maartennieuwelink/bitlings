@@ -300,3 +300,13 @@ test("a skipped run's note is the precheck's last printed line, cut to 120 chara
   assert.equal(precheckNote(null), '')
   assert.equal(precheckNote('x'.repeat(200)).length, 120)
 })
+
+test("a bot's next run is its soonest enabled automation's", async () => {
+  const { orca } = await api()
+  const autos = fx('automations-list')
+  const mine = autos.automations.filter((a: any) => a.bot?.botId === BOT.reviewer)
+  autos.automations.push({ ...mine[0], id: 'later', nextRunAt: NOW + 3 * MIN }, { ...mine[0], id: 'sooner', nextRunAt: NOW + MIN }, { ...mine[0], id: 'off', enabled: false, nextRunAt: NOW })
+  const bots = await findBots(orca, fakeOrca({ 'automations list': autos }))
+  assert.equal(bots.find(b => b.id === BOT.reviewer)!.nextRunAt, NOW + MIN)
+  assert.equal(bots.find(b => b.id === BOT.socials)!.nextRunAt, null)
+})

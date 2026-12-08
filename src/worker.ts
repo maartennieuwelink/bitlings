@@ -113,7 +113,7 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
       saved = a.saved
       if (a.newlyEarned.length) pending[b.id] = [...(pending[b.id] ?? []), ...a.newlyEarned]
     }
-    const sig = JSON.stringify([snapshot.bots.map(b => [b.id, b.name, b.state, b.stateSince, b.last?.at, b.last?.ok]), interactions.map(i => [i.id, i.endedAt]), runs.map(r => [r.id, r.outcome]), saved, errors])
+    const sig = JSON.stringify([snapshot.bots.map(b => [b.id, b.name, b.state, b.stateSince, b.last?.at, b.last?.ok, b.nextRunAt]), interactions.map(i => [i.id, i.endedAt]), runs.map(r => [r.id, r.outcome]), saved, errors])
     changed = sig !== lastSig
     if (changed && !stopped) {
       await orca.storage.set('interactions', interactions as never)

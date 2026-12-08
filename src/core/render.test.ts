@@ -41,7 +41,7 @@ for (const [park, env] of [[false, ENVS[0]], ...ENVS.map(e => [true, e])] as [bo
   const names = { a: 'A very long bot name indeed', b: 'B', c: 'C', d: 'Dddddddddddddddd', e: 'E' }
   const worn = { a: ['tophat', 'glasses'], b: ['headphones'], c: ['beanie'], d: ['santa'] } as any
   w.cousins[4].moving = true
-  const all = new Set(['a', 'b', 'c', 'd', 'e']), fx = { cheer: all, heart: all, cloud: all }
+  const all = new Set(['a', 'b', 'c', 'd', 'e']), fx = { cheer: all, heart: all, cloud: all, shrug: all, stretch: all }
   w.pigeons.forEach((p, i) => { p.mode = i ? 'fly' : 'land'; p.x = i % 2 ? -5 : W + 5; p.y = i * 3 })
   for (let t = 0; t < 4000; t += 97) {
     const ctx = stubCtx()
@@ -81,4 +81,12 @@ test('cloudAt finds the rain cloud beside a cousin with one, not its head', () =
   assert.equal(cloudAt(w, 60, top - 10, 0, fx, 3), 'a') // cloud spans x 56..76, y top-15..top
   assert.equal(cloudAt(w, 60, top + 12, 0, fx, 3), null) // the face
   assert.equal(cloudAt(w, 200, 200 - 55, 0, fx, 3), null) // b has no cloud
+})
+
+test('a stretching cousin stands one body row taller on the same feet', () => {
+  const w = worldAt([['a', 60, 120]]); w.cousins[0].activity = 'paused' // no breathing bob
+  const top = (fx: object) => { const ctx = stubCtx(); drawWorld(ctx, w, {}, {}, { a: '#123456' }, 0, 3, undefined, undefined, fx); const ys = ctx.rects.filter((_: any, i: number) => ctx.styles[i] === '#123456').map((r: number[]) => r[1]); return [Math.min(...ys), Math.max(...ys)] }
+  const [still, stretched] = [top({}), top({ stretch: new Set(['a']) })]
+  assert.equal(stretched[0], still[0] - 3)
+  assert.equal(stretched[1], still[1])
 })

@@ -121,8 +121,8 @@ const poseOf = (c: Cousin): Pose => c.activity === 'paused' ? 'sleep' : c.activi
 const phaseOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return (h >>> 0) % 5000 }
 
 /** Short-lived effects the panel asks for, by bot id: a jump with a ✓ (a finished run), a heart (petted), a rain cloud (an unseen failure),
- *  a look at the clipboard (a run skipped: nothing to do). */
-export interface Fx { cheer?: ReadonlySet<string>; heart?: ReadonlySet<string>; cloud?: ReadonlySet<string>; shrug?: ReadonlySet<string> }
+ *  a look at the clipboard (a run skipped: nothing to do), a stretch (a run is about to start). */
+export interface Fx { cheer?: ReadonlySet<string>; heart?: ReadonlySet<string>; cloud?: ReadonlySet<string>; shrug?: ReadonlySet<string>; stretch?: ReadonlySet<string> }
 const NO_FX: Fx = {}
 
 /** Vertical offset of the sprite: cheering cousins leap, walkers bob, working/chatting cousins hop, needs-you cousins jump, idlers breathe. */
@@ -185,7 +185,10 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, names: Record
     const left = Math.round(c.x - sw / 2), top = Math.round(c.y - sh + bounce(c, tMs, fx))
     tops.set(c.botId, top)
     const wiggle = fx.heart?.has(c.botId) && Math.floor(tMs / 120) % 2 === 1 // a petted cousin looks left and right
-    paintSprite(ctx, buildSprite(colors[c.botId] ?? '#888', worn[c.botId] ?? [], poseOf(c), legsOf(c, tMs), blinks(c, tMs)), left, top, scale, (c.facing < 0) !== !!wiggle, tone)
+    let grid = buildSprite(colors[c.botId] ?? '#888', worn[c.botId] ?? [], poseOf(c), legsOf(c, tMs), blinks(c, tMs))
+    const stretch = fx.stretch?.has(c.botId) && !c.moving && Math.floor(tMs / 700) % 2 === 0
+    if (stretch) grid = [...grid.slice(0, 10), grid[9], ...grid.slice(10)] // one body row taller, standing on the same feet
+    paintSprite(ctx, grid, left, stretch ? top - scale : top, scale, (c.facing < 0) !== !!wiggle, tone)
     if (c.activity === 'working') laptop(ctx, w, c, scale, tone)
     else if (fx.shrug?.has(c.botId)) clipboard(ctx, w, c, scale, tone)
   }])

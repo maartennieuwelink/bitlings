@@ -9,7 +9,7 @@ import { today } from './core/today'
 import { emptyMessage, type PlazaEdit, type PlazaState } from './protocol'
 
 const MIN_FIELD_H = 260, SCALE = 3, HEARTBEAT_MS = 5000, SPARKLE_MS = 2000, WARMUP_MS = 15000
-const CHEER_MS = 1600, HEART_MS = 1500, SHRUG_MS = 3000, CLOUD_MAX_AGE_MS = 24 * 3_600_000
+const CHEER_MS = 1600, HEART_MS = 1500, SHRUG_MS = 3000, STRETCH_MS = 2 * 60_000, CLOUD_MAX_AGE_MS = 24 * 3_600_000
 const ITEMS: [ItemId, string, string][] = [
   ['santa', 'Santa', 'Free in winter'],
   ['flowercrown', 'Flowers', 'Free in spring'],
@@ -35,6 +35,14 @@ const BADGE: Record<BotState, [string, string]> = {
 const $ = (id: string) => document.getElementById(id)!
 const canvas = $('c') as HTMLCanvasElement, ctx = canvas.getContext('2d')!
 const esc = (s: string) => s.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`)
+/** "in 5 min", "in 2h 10m", "Mon 09:00": when a future time comes. */
+const until = (t: number) => {
+  const m = Math.ceil(Math.max(0, t - Date.now()) / 60_000)
+  if (m <= 1) return 'in a minute'
+  if (m < 60) return `in ${m} min`
+  if (m < 24 * 60) return `in ${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
+  return new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+}
 const ago = (t: number) => {
   const s = Math.max(0, (Date.now() - t) / 1000)
   return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`
@@ -111,7 +119,8 @@ const unseenFailure = (b: Bot) => !!b.last && !b.last.ok && Date.now() - b.last.
 /** Live effects by bot id; expired ones are dropped. */
 function fxNow(t: number): Fx {
   const live = (m: Map<string, number>) => { for (const [id, until] of m) if (until <= t) m.delete(id); return new Set(m.keys()) }
-  return { cheer: live(cheerUntil), heart: live(heartUntil), shrug: live(shrugUntil), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
+  const soon = (b: Bot) => b.state === 'idle' && !!b.nextRunAt && b.nextRunAt > Date.now() && b.nextRunAt - Date.now() <= STRETCH_MS
+  return { cheer: live(cheerUntil), heart: live(heartUntil), shrug: live(shrugUntil), stretch: new Set(bots().filter(soon).map(b => b.id)), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
 }
 
 /** Opens the bot's Home chat in Orca, or the chat `chatId` names. */
@@ -305,6 +314,7 @@ function renderCard(): void {
         : `<span class="nm">${esc(name)}</span><button class="link" data-act="rename">✎ rename</button>`}</div>
       <div style="margin-top:4px"><span class="badge" style="background:${bg}">${label}</span> &nbsp;<span id="dur"></span></div>
       <div class="muted" style="margin-top:4px">Orca bot: ${esc(bot.name)} · ${esc(plazaName)}</div>
+      ${bot.nextRunAt && bot.nextRunAt > Date.now() ? `<div class="muted" title="${esc(new Date(bot.nextRunAt).toLocaleString())}">Next run ${until(bot.nextRunAt)}</div>` : ''}
     </div></div>
     <h4>Colour</h4>
     <div class="sw">${PALETTE.map(c => `<button data-color="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" data-color-pick value="${color}" title="Pick any colour">${prefs?.color ? `<button class="link" data-color="" title="Back to ${colorFor(bot.id)}">reset</button>` : ''}</div>

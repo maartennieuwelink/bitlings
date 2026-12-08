@@ -7,7 +7,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import type { Bot, BotState, Interaction, Outcome, RunOutcome, RunRecord, Snapshot } from '../core/model'
 
 export type Deps = { runOrca: (args: string[]) => Promise<unknown> }
-export type FoundBot = { id: string; name: string; paused: boolean; workspaceId: string | null }
+export type FoundBot = { id: string; name: string; paused: boolean; workspaceId: string | null; nextRunAt: number | null }
 
 const READ_ONLY = new Set(['bot list', 'bot chats', 'orchestration inbox', 'automations runs', 'automations list'])
 /** An unanswered bot-to-bot message counts as a chat for this long. */
@@ -118,10 +118,12 @@ export async function findBots(orca: OrcaWorkerApi, deps: Deps = { runOrca }, er
   ])
   // Rows from paired servers carry `server` (seen in Orca's source), paired computers' rows presumably `client`: other hosts are out of scope.
   return (list?.bots ?? []).filter((b: any) => !b.server && !b.client).map((b: any) => {
-    const auto = (autos?.automations ?? []).find((a: any) => a.bot?.botId === b.id && a.workspaceId)
+    const mine = (autos?.automations ?? []).filter((a: any) => a.bot?.botId === b.id)
+    const auto = mine.find((a: any) => a.workspaceId)
+    const next = mine.filter((a: any) => a.enabled !== false && typeof a.nextRunAt === 'number').map((a: any) => a.nextRunAt as number)
     // shortcut: name match can miss a bot renamed after its folder was made; read bot.json ids if that shows up
     const ws = workspaces.workspaces.find((w: any) => w.kind === 'folder' && w.name === b.name)
-    return { id: b.id, name: b.name, paused: b.paused === true, workspaceId: auto?.workspaceId ?? ws?.id ?? null }
+    return { id: b.id, name: b.name, paused: b.paused === true, workspaceId: auto?.workspaceId ?? ws?.id ?? null, nextRunAt: next.length ? Math.min(...next) : null }
   })
 }
 
@@ -188,7 +190,7 @@ export async function takeSnapshot(orca: OrcaWorkerApi, now: number, deps: Deps 
 export function botsOf(slow: Slow): Bot[] {
   return slow.found.map((b): Bot => {
     const { state, since } = liveState([...(slow.agents.get(b.id)?.values() ?? [])], b.paused)
-    return { id: b.id, name: b.name, state, stateSince: since, last: lastOutcome(slow.done.get(b.id), slow.runs.filter(r => r.botId === b.id)) }
+    return { id: b.id, name: b.name, state, stateSince: since, last: lastOutcome(slow.done.get(b.id), slow.runs.filter(r => r.botId === b.id)), nextRunAt: b.nextRunAt }
   })
 }
 

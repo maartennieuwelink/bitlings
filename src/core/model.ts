@@ -13,8 +13,9 @@ export const inSeason = (worn: ItemId[], season: Season): ItemId[] => worn.filte
 
 /** A bot's most recent finished or failed piece of work; chatId: the Orca chat it ran in, when known. */
 export interface Outcome { at: number; ok: boolean; chatId?: string }
-/** last: null when unknown (no failed run and no done event since the worker started). */
-export interface Bot { id: string; name: string; state: BotState; stateSince: number; last?: Outcome | null }
+/** last: null when unknown (no failed run and no done event since the worker started).
+ *  nextRunAt: when its next scheduled automation run starts, null when none is scheduled. */
+export interface Bot { id: string; name: string; state: BotState; stateSince: number; last?: Outcome | null; nextRunAt?: number | null }
 export interface Interaction { id: string; fromBotId: string; toBotId: string; startedAt: number; endedAt: number | null }
 export type RunOutcome = 'finished' | 'failed' | 'skipped' | 'other'
 /** note: for a skipped run, the last line its precheck printed (why there was nothing to do). */
