@@ -1,25 +1,13 @@
 # Bitlings
 
-A pixel-art plaza for your Orca bots. Each bot shows up as a little Bitling walking around a tabbed plaza. You can see at a glance who is working, who needs you and who has been chatting with whom. Click a Bitling to open its card: it stands still while you look. From the card you can rename it, pick its colour, dress it up and open the bot's chat.
-
-The plaza is a little park:
-- Sleepy bots nap on the benches, and chats happen at the fountain.
-- Pigeons peck around the square until someone walks by.
-- It gets dark when it does outside, and the park follows the seasons: blossom in spring, orange leaves in autumn, snow in winter.
-
-The park also shows how your bots are doing:
-- A bot jumps with a ✓ when it finishes a task.
-- A bot gets a little rain cloud when something failed. The cloud stays until you open its card.
-- The card shows the bot's day: runs, chats and an estimate of the cost.
-
-Double-click a bot to pet it.
+A pixel-art plaza for your Orca bots. Each bot shows up as a little Bitling walking around a tabbed plaza. You can see at a glance who is working, who needs you and who has been chatting with whom. Click a Bitling to open its card. From the card you can rename it, pick its colour, dress it up and open the bot's chat.
 
 ![A bot card open on the plaza](docs/screenshots/card-open-300.png)
 ![A chat between two bots](docs/screenshots/chat-local-400.png)
 
 ## Achievements
 
-Bots earn accessories from their real activity. Nothing is faked, and items are never taken away.
+Bots earn accessories from their real activity.
 
 | Item | How it is earned |
 | --- | --- |
@@ -33,8 +21,6 @@ Bots earn accessories from their real activity. Nothing is faked, and items are 
 | Wizard hat | 30 days in a row with finished runs and no failed ones |
 | Crown | 100 finished runs |
 
-Every bot also gets a free Santa hat from the start.
-
 ## Privacy
 
 Bitlings is read-only toward your bots. It never edits a bot's files and never sends a message to a bot. The one thing it does is open a bot's chat tab when you ask it to. It makes no network calls, and no data leaves your machine.
@@ -46,13 +32,6 @@ Bitlings is read-only toward your bots. It never edits a bot's files and never s
 - `agent:read`: shows whether a bot's agent is working or waiting for you.
 
 Bitlings also runs the `orca` command-line tool, read-only, from its worker. This is how it sees your bots, their run history and bot-to-bot messages. It is limited to `bot list`, `bot chats` (and `bot chats open` to open a chat), `orchestration inbox`, `automations runs` and `automations list`.
-
-## Known limitations
-
-- Only macOS is tested. Windows and Linux are untested and may not work.
-- Bots must be registered Orca bots.
-- It relies on the JSON output of the Orca CLI, which may change between Orca versions.
-- Orca keeps bot-to-bot mail for only a few hours, so Bitlings keeps its own history from the moment it is installed. Earlier chats will not appear.
 
 ## Development
 
