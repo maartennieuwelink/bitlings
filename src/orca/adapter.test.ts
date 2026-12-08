@@ -1,7 +1,7 @@
 import { assert, test, mockHost, mountWorker } from 'orca/testing'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { readFileSync } from 'node:fs'
-import { findBots, mapRunStatus, runOutcome, liveState, interactionsFrom, takeSnapshot, openChat, runOrca, isAllowed, readSlow, applyStatus } from './adapter'
+import { findBots, mapRunStatus, runOutcome, liveState, interactionsFrom, takeSnapshot, openChat, runOrca, isAllowed, cliPath, readSlow, applyStatus } from './adapter'
 
 // Fixtures are real CLI / host payloads (redacted); see the Task 6 report for the two constructed rows.
 const fx = (n: string): any => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url), 'utf8'))
@@ -217,6 +217,18 @@ test('runOrca refuses any subcommand outside the read-only allowlist', async () 
 
 test('runOrca rejects any argument a shell could read as more than one word', async () => {
   for (const bad of ['x & calc', 'a b', 'x"y', "x'y", 'x|y', 'x;y', '%PATH%', '']) await assert.rejects(runOrca(['bot', 'chats', '--bot', bad]), /unsafe argument/)
+})
+
+test('the CLI is ORCA_CLI_COMMAND unless that names the Orca app itself, then the bundled CLI', () => {
+  const winExe = 'C:\\Orca\\Orca.exe', winCli = 'C:\\Orca\\resources\\bin\\orca.exe'
+  const win = (env: object) => cliPath(env, winExe, 'win32', p => p === winCli)
+  assert.equal(win({ ORCA_CLI_COMMAND: winCli }), winCli)
+  assert.equal(win({ ORCA_CLI_COMMAND: 'c:\\orca\\ORCA.EXE' }), winCli)
+  assert.equal(win({}), winCli)
+  assert.equal(cliPath({}, winExe, 'win32', () => false), 'orca')
+  const macExe = '/Applications/Orca.app/Contents/MacOS/Orca'
+  assert.equal(cliPath({ ORCA_CLI_COMMAND: macExe }, macExe, 'darwin', p => p === '/Applications/Orca.app/Contents/Resources/bin/orca'), '/Applications/Orca.app/Contents/Resources/bin/orca')
+  assert.equal(cliPath({}, '/usr/bin/node', 'linux', () => false), 'orca')
 })
 
 test('a precheck that timed out or crashed is a failed run; exit 1 is a normal skip', () => {

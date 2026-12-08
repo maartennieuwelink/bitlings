@@ -1,5 +1,7 @@
 // The only code that knows about Orca: turns Orca data into the core's Snapshot. Read-only.
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { posix, win32 } from 'node:path'
 import type { PluginEvents } from 'orca'
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { Bot, BotState, Interaction, Outcome, RunOutcome, RunRecord, Snapshot } from '../core/model'
@@ -19,16 +21,34 @@ export function isAllowed(args: string[]): boolean {
   return !(args[0] === 'bot' && args[1] === 'chats' && args[2] !== undefined && args[2] !== 'open' && !args[2].startsWith('--'))
 }
 
+/**
+ * The CLI to run. The plugin host is the Orca app itself in Node mode, and on Windows its
+ * ORCA_CLI_COMMAND (or a bare `orca` found in its cwd) can be that app, which reads `bot` as a script path.
+ * So: ORCA_CLI_COMMAND unless it is the app, else the CLI bundled with the app, else `orca` on PATH.
+ */
+export function cliPath(env = process.env, exe = process.execPath, platform = process.platform, exists = existsSync): string {
+  const win = platform === 'win32'
+  const same = (a: string, b: string) => win ? a.toLowerCase() === b.toLowerCase() : a === b
+  const set = env.ORCA_CLI_COMMAND
+  if (set && !same(set, exe)) return set
+  const { dirname, join } = win ? win32 : posix
+  const bundled = platform === 'darwin'
+    ? join(dirname(exe), '..', 'Resources', 'bin', 'orca')
+    : join(dirname(exe), 'resources', 'bin', win ? 'orca.exe' : 'orca')
+  return exists(bundled) ? bundled : 'orca'
+}
+
 /** Runs the `orca` CLI with --json and returns its `result`; throws on a disallowed subcommand or ok:false. */
 export function runOrca(args: string[]): Promise<unknown> {
   if (!isAllowed(args)) return Promise.reject(new Error(`orca ${args.join(' ')}: not allowed`))
   // Windows runs this through cmd.exe, which would parse `&`, quotes, spaces etc.; ids, cursors and flags never need them.
   const bad = args.find(a => !SAFE_ARG.test(a))
   if (bad !== undefined) return Promise.reject(new Error(`orca ${args[0]} ${args[1]}: unsafe argument ${JSON.stringify(bad)}`))
-  const bin = process.env.ORCA_CLI_COMMAND || 'orca'
+  const bin = cliPath()
   return new Promise((resolve, reject) => {
     // Windows installs `orca` as a .cmd launcher, which only a shell finds; SAFE_ARG above keeps cmd.exe from reading args as commands.
-    execFile(bin, [...args, '--json'], { timeout: 10_000, maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' }, (err, stdout) => {
+    // cmd.exe splits an unquoted path at its spaces (C:\Program Files\...).
+    execFile(process.platform === 'win32' && bin.includes(' ') ? `"${bin}"` : bin, [...args, '--json'], { timeout: 10_000, maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' }, (err, stdout) => {
       let out: any
       try { out = JSON.parse(stdout) } catch { return reject(err ?? new Error(`orca ${args[0]} ${args[1]}: bad JSON`)) }
       if (out?.ok === false) return reject(new Error(`orca ${args[0]} ${args[1]}: ${out.error?.message ?? JSON.stringify(out.error)}`))
