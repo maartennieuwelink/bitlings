@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
   "id": "botplaza",
-  "name": "BotPlaza",
+  "name": "Bitlings",
   "version": "0.1.0",
-  "description": "Your Orca bots as pixel-art cousins on a plaza, earning accessories as they work.",
+  "description": "Your Orca bots as Bitlings: pixel-art characters on a plaza, earning accessories as they work.",
   "engines": {
     "orca": ">=1.4.290"
   },
@@ -19,7 +19,7 @@
     "panels": [
       {
         "id": "botplaza",
-        "title": "BotPlaza",
+        "title": "Bitlings",
         "icon": "blocks",
         "entry": "src/panel.html",
         "ui": "html"

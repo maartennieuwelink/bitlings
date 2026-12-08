@@ -1,6 +1,6 @@
-# BotPlaza
+# Bitlings
 
-A pixel-art plaza for your Orca bots. Each bot shows up as a little "cousin" walking around a tabbed plaza. You can see at a glance who is working, who needs you and who has been chatting with whom. Click a cousin to open its card: it stands still while you look. From the card you can rename it, pick its colour, dress it up and open the bot's chat.
+A pixel-art plaza for your Orca bots. Each bot shows up as a little Bitling walking around a tabbed plaza. You can see at a glance who is working, who needs you and who has been chatting with whom. Click a Bitling to open its card: it stands still while you look. From the card you can rename it, pick its colour, dress it up and open the bot's chat.
 
 The plaza is a little park:
 - Sleepy bots nap on the benches, and chats happen at the fountain.
@@ -37,22 +37,22 @@ Every bot also gets a free Santa hat from the start.
 
 ## Privacy
 
-BotPlaza is read-only toward your bots. It never edits a bot's files and never sends a message to a bot. The one thing it does is open a bot's chat tab when you ask it to. It makes no network calls, and no data leaves your machine.
+Bitlings is read-only toward your bots. It never edits a bot's files and never sends a message to a bot. The one thing it does is open a bot's chat tab when you ask it to. It makes no network calls, and no data leaves your machine.
 
 ## What it asks for, and why
 
-- `storage:own`: keeps BotPlaza's own history (runs, bot-to-bot chats, earned items) in the plugin's own folder.
+- `storage:own`: keeps its own history (runs, bot-to-bot chats, earned items) in the plugin's own folder.
 - `workspace:read`: finds the workspace each bot lives in.
 - `agent:read`: shows whether a bot's agent is working or waiting for you.
 
-BotPlaza also runs the `orca` command-line tool, read-only, from its worker. This is how it sees your bots, their run history and bot-to-bot messages. It is limited to `bot list`, `bot chats` (and `bot chats open` to open a chat), `orchestration inbox`, `automations runs` and `automations list`.
+Bitlings also runs the `orca` command-line tool, read-only, from its worker. This is how it sees your bots, their run history and bot-to-bot messages. It is limited to `bot list`, `bot chats` (and `bot chats open` to open a chat), `orchestration inbox`, `automations runs` and `automations list`.
 
 ## Known limitations
 
 - Only macOS is tested. Windows and Linux are untested and may not work.
 - Bots must be registered Orca bots.
 - It relies on the JSON output of the Orca CLI, which may change between Orca versions.
-- Orca keeps bot-to-bot mail for only a few hours, so BotPlaza keeps its own history from the moment it is installed. Earlier chats will not appear.
+- Orca keeps bot-to-bot mail for only a few hours, so Bitlings keeps its own history from the moment it is installed. Earlier chats will not appear.
 
 ## Development
 

@@ -216,7 +216,7 @@ function renderUI(): void {
   const empty = $('empty')
   const none = s && !bots().length ? emptyMessage(s) : null
   const msg = !s ? 'Waking the plaza…' : none ? none.text
-    : !plazaBots(active).length ? 'Nobody on this plaza yet. Open a cousin and pick “Move to plaza”.' : ''
+    : !plazaBots(active).length ? 'Nobody on this plaza yet. Open a Bitling and pick “Move to plaza”.' : ''
   empty.textContent = msg; empty.hidden = !msg; empty.title = none?.detail ?? ''
   const foot = $('foot')
   foot.hidden = !notice && !s?.errors.length
@@ -287,7 +287,7 @@ function renderCard(): void {
     <div class="items">${ITEMS.map(([id, title, how]) => {
       if (owns(prefs, id)) return `<button class="it${worn.includes(id) ? ' wear' : ''}" data-wear="${id}" title="${title}: ${how}. Click to ${worn.includes(id) ? 'take off' : 'wear'}."><i data-item="${id}"></i>${title}<span class="muted">${worn.includes(id) ? 'wearing' : DEFAULT_ITEMS.includes(id) ? 'free' : 'earned'}</span></button>`
       const p = s.progress[bot.id]?.[id] ?? { have: 0, need: 1 }, have = Math.min(p.have, p.need)
-      return `<div class="it lock" title="${title}: ${how}"><i data-item="${id}"></i>${title}<span>${have}/${p.need}</span><div class="bar"><i style="width:${Math.round(100 * have / p.need)}%"></i></div></div>`
+      return `<div class="it lock" tabindex="0" data-tip="${how}" aria-label="${title}, locked. ${how}. ${have} of ${p.need}."><i data-item="${id}"></i>${title}<span>${have}/${p.need}</span><div class="bar"><i style="width:${Math.round(100 * have / p.need)}%"></i></div></div>`
     }).join('')}</div>
     <h4>Today</h4>
     <div class="muted" title="Runs started today; cost is Orca's estimate">${todayLine(bot)}</div>
