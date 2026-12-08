@@ -243,11 +243,27 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, names: Record
   }
 }
 
+/** Top-left of a cousin's rain cloud (21x12, rain below), beside the head and aside of a bubble. */
+function cloudSpot(w: World, c: Cousin, top: number): [number, number] {
+  const aside = c.bubble ? 24 : 0
+  return [Math.round(clamp(c.x + 6 + aside - 10, 0, w.width - 21)), Math.round(clamp(top - 15, 0, w.height - 12))]
+}
+
+/** The cousin whose rain cloud is at (x, y): the cloud and the rain just under it, not the head. */
+export function cloudAt(w: World, x: number, y: number, tMs: number, fx: Fx, scale: 3): string | null {
+  for (const c of w.cousins) {
+    if (!fx.cloud?.has(c.botId)) continue
+    const [left, top] = cloudSpot(w, c, Math.round(c.y - 15 * scale + bounce(c, tMs, fx)))
+    if (x >= left && x < left + 21 && y >= top && y < top + 15) return c.botId
+  }
+  return null
+}
+
 /** The panel's effects, above the bubbles; moved aside when the cousin has a bubble of its own. */
 function drawFx(ctx: CanvasRenderingContext2D, w: World, c: Cousin, top: number, tMs: number, fx: Fx): void {
   const aside = c.bubble ? 24 : 0
   if (fx.cloud?.has(c.botId)) { // grey cloud with falling rain, beside the head
-    const left = Math.round(clamp(c.x + 6 + aside - 10, 0, w.width - 21)), ctop = Math.round(clamp(top - 15, 0, w.height - 12))
+    const [left, ctop] = cloudSpot(w, c, top)
     art(ctx, CLOUD, { g: '#8a8f99' }, left, ctop, x => x)
     ctx.fillStyle = '#6fa8dc'
     for (let i = 0; i < 3; i++) {

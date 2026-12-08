@@ -38,7 +38,8 @@ declare module 'orca' {
      *  The panel sends visible:true on show and every 5 s while visible, and visible:false on hide. */
     'plaza.visible': { input: { visible: boolean }; output: null }
     'plaza.edit': { input: PlazaEdit; output: { saved: Saved } }
-    'plaza.openChat': { input: { botId: string }; output: null }
+    /** chatId: one of the bot's chats (a failed run's); its Home chat when absent. */
+    'plaza.openChat': { input: { botId: string; chatId?: string }; output: null }
   }
   interface PluginPanelEvents {
     'plaza.changed': PlazaState

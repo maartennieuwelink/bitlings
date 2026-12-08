@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { createWorld, type World } from './sim'
-import { drawWorld, hitTest, shade, FIELD, type Env } from './render'
+import { cloudAt, drawWorld, hitTest, shade, FIELD, type Env } from './render'
 import { layoutScene } from './scene'
 
 const W = 300, H = 260
@@ -72,4 +72,13 @@ test('bubbles stay unshaded at night', () => {
 test('a scene-less world still paints plain FIELD first', () => {
   const ctx = stubCtx(); drawWorld(ctx, worldAt([['a', 60, 120]]), { a: 'A' }, {}, {}, 0, 3)
   assert.equal(ctx.styles[0], FIELD); assert.deepEqual(ctx.rects[0], [0, 0, W, H])
+})
+
+test('cloudAt finds the rain cloud beside a cousin with one, not its head', () => {
+  const w = worldAt([['a', 60, 120], ['b', 200, 200]])
+  const fx = { cloud: new Set(['a']) }, top = 120 - 45 // feet minus sprite height (paused: no breathing bob)
+  w.cousins[0].activity = 'paused'
+  assert.equal(cloudAt(w, 60, top - 10, 0, fx, 3), 'a') // cloud spans x 56..76, y top-15..top
+  assert.equal(cloudAt(w, 60, top + 12, 0, fx, 3), null) // the face
+  assert.equal(cloudAt(w, 200, 200 - 55, 0, fx, 3), null) // b has no cloud
 })

@@ -200,7 +200,7 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
   orca.panels.handle('plaza.openChat', async (input) => {
     // Panel input: only a bot Orca listed may reach the CLI.
     if (!last?.snapshot.bots.some(b => b.id === input?.botId)) throw Object.assign(new Error(`unknown bot: ${String(input?.botId)}`), { code: 'invalid_params' })
-    await openChat(orca, input.botId, { runOrca: deps.runOrca })
+    await openChat(orca, input.botId, { runOrca: deps.runOrca }, typeof input.chatId === 'string' ? input.chatId : undefined)
     return null
   })
 }

@@ -195,6 +195,27 @@ test("openChat opens the bot's Home chat", async () => {
   assert.deepEqual(fake.calls.at(-1), ['bot', 'chats', 'open', '9c4317a7-ae7e-4771-83e2-5ec08efda87e', '--bot', BOT.reviewer, '--focus'])
 })
 
+test("openChat opens a failed run's chat, but only one of that bot's chats", async () => {
+  const { orca } = await api()
+  const fake = fakeOrca()
+  await openChat(orca, BOT.reviewer, fake, '3f82ca27-955a-4c6f-a25f-17aec64b7ec2')
+  assert.deepEqual(fake.calls.at(-1), ['bot', 'chats', 'open', '3f82ca27-955a-4c6f-a25f-17aec64b7ec2', '--bot', BOT.reviewer, '--focus'])
+  const n = fake.calls.length
+  await assert.rejects(openChat(orca, BOT.socials, fake, '3f82ca27-955a-4c6f-a25f-17aec64b7ec2'), /no chat/)
+  assert.equal(fake.calls.filter(c => c[2] === 'open').length, 1, `opened nothing after call ${n}`)
+})
+
+test("a failed outcome names the chat it ran in: a run's chat, or a live event's", async () => {
+  const { orca } = await api()
+  const runs = fx('runs')
+  runs.runs[0] = { ...runs.runs[0], status: 'dispatch_failed', startedAt: NOW - 10 * MIN }
+  const slow = await readSlow(orca, fakeOrca({ 'automations runs': runs }))
+  const last = async () => (await takeSnapshot(orca, NOW, fakeOrca(), slow)).snapshot.bots.find(b => b.id === BOT.reviewer)!.last
+  assert.deepEqual(await last(), { at: NOW - 10 * MIN, ok: false, chatId: '3f82ca27-955a-4c6f-a25f-17aec64b7ec2' })
+  applyStatus(slow, { workspaceId: null, paneKey: 'structured-agent-session-5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf:tab', state: 'done', receivedAt: NOW, mainAgent: { state: 'done', outcome: 'failure', stateStartedAt: NOW - MIN } })
+  assert.deepEqual(await last(), { at: NOW - MIN, ok: false, chatId: '5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf' })
+})
+
 test('adapter never calls a write or send API', async () => {
   const { orca, worker, host } = await api()
   const fake = fakeOrca()
@@ -263,7 +284,7 @@ test("a bot's last outcome: the latest of a live done event and a failed run", a
   const last = async () => Object.fromEntries((await takeSnapshot(orca, NOW, fakeOrca(), slow)).snapshot.bots.map(b => [b.id, b.last]))
   let l = await last()
   assert.deepEqual(l[BOT.reviewer], { at: NOW - 2 * MIN, ok: true })
-  assert.deepEqual(l[BOT.socials], { at: NOW - 10 * MIN, ok: false })
+  assert.deepEqual(l[BOT.socials], { at: NOW - 10 * MIN, ok: false, chatId: '765e0d2d-5cf1-432d-8a10-fd5554c08843' })
   assert.equal(l[BOT.content], null)
   done(WS.socials, 'success', NOW - MIN)
   l = await last()

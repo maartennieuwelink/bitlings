@@ -4,7 +4,7 @@ import { displayName, owns } from './core/saved'
 import { createWorld, setScene, step, MARGIN_PX, type World } from './core/sim'
 import { layoutScene, lightAt, seasonAt } from './core/scene'
 import { buildSprite, colorFor, PALETTE } from './core/sprite'
-import { drawGround, drawSparkles, drawWorld, hitTest, paintSprite, type Env, type Fx } from './core/render'
+import { cloudAt, drawGround, drawSparkles, drawWorld, hitTest, paintSprite, type Env, type Fx } from './core/render'
 import { today } from './core/today'
 import { emptyMessage, type PlazaEdit, type PlazaState } from './protocol'
 
@@ -102,6 +102,10 @@ function fxNow(t: number): Fx {
   return { cheer: live(cheerUntil), heart: live(heartUntil), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
 }
 
+/** Opens the bot's Home chat in Orca, or the chat `chatId` names. */
+const openChat = (botId: string, chatId: string | undefined, fail: (msg: string) => void) =>
+  orca.plugin.request('plaza.openChat', chatId ? { botId, chatId } : { botId }).catch(err => fail(String(err?.message ?? err)))
+
 const saveUi = () => { orca.storage.set('panel.ui', { active, open }).catch(() => {}) }
 
 function edit(e: PlazaEdit): void {
@@ -178,6 +182,14 @@ canvas.addEventListener('dblclick', e => { // pet a bot
 })
 canvas.addEventListener('click', e => {
   if (!state) return
+  const t = performance.now(), rained = cloudAt(worldFor(active), e.offsetX, e.offsetY, t, fxNow(t), SCALE)
+  const bot = bots().find(b => b.id === rained)
+  if (bot?.last?.chatId) { // the cloud opens the failed run; seeing it there clears the cloud too
+    seenSent.add(`${bot.id}:${bot.last.at}`)
+    edit({ op: 'seen', botId: bot.id, at: bot.last.at })
+    openChat(bot.id, bot.last.chatId, msg => { notice = { text: "Couldn't open the failed run", detail: msg }; renderUI() })
+    return
+  }
   open = hitTest(worldFor(active), e.offsetX, e.offsetY, SCALE)
   chatError = ''
   saveUi(); renderUI()
@@ -237,13 +249,13 @@ function spriteCanvas(color: string, worn: ItemId[], pose: 'stand' | 'sleep' | '
 
 function recentWork(bot: Bot, nameOf: Record<string, string>): string {
   const runs = state!.snapshot.runs.filter(r => r.botId === bot.id && (r.outcome === 'finished' || r.outcome === 'failed'))
-    .map(r => ({ t: r.endedAt ?? r.startedAt, ok: r.outcome === 'finished', text: r.outcome === 'finished' ? 'run finished' : 'run failed' }))
+    .map(r => ({ t: r.endedAt ?? r.startedAt, ok: r.outcome === 'finished', text: r.outcome === 'finished' ? 'run finished' : 'run failed', chat: r.outcome === 'failed' ? r.chatId : undefined }))
   const chats = interactions().filter(i => i.fromBotId !== i.toBotId && (i.fromBotId === bot.id || i.toBotId === bot.id))
     .map(i => ({ t: i.startedAt, ok: true, text: `chatted with ${nameOf[i.fromBotId === bot.id ? i.toBotId : i.fromBotId]}` }))
   // A live outcome that isn't a failed run's (those are already listed, at the same time).
-  const live = bot.last && !runs.some(r => r.t === bot.last!.at) ? [{ t: bot.last.at, ok: bot.last.ok, text: bot.last.ok ? 'finished a task' : 'a task failed' }] : []
-  const rows = [...runs, ...live, ...chats].sort((a, b) => b.t - a.t).slice(0, 3)
-  return rows.length ? rows.map(r => `<div><span class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✔' : '✖'}</span> ${esc(r.text)} · ${ago(r.t)}</div>`).join('') : '<div class="muted">Nothing yet.</div>'
+  const live = bot.last && !runs.some(r => r.t === bot.last!.at) ? [{ t: bot.last.at, ok: bot.last.ok, text: bot.last.ok ? 'finished a task' : 'a task failed', chat: bot.last.ok ? undefined : bot.last.chatId }] : []
+  const rows: { t: number; ok: boolean; text: string; chat?: string }[] = [...runs, ...live, ...chats].sort((a, b) => b.t - a.t).slice(0, 3)
+  return rows.length ? rows.map(r => `<div><span class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✔' : '✖'}</span> ${esc(r.text)} · ${ago(r.t)}${r.chat ? ` <button class="link" data-chat="${esc(r.chat)}" title="Open the chat this ran in">see why →</button>` : ''}</div>`).join('') : '<div class="muted">Nothing yet.</div>'
 }
 
 function todayLine(bot: Bot): string {
@@ -332,15 +344,15 @@ document.addEventListener('focusout', e => {
 })
 $('card').addEventListener('click', e => {
   const t = e.target as HTMLElement, wear = t.closest<HTMLElement>('[data-wear]'), act = t.closest<HTMLElement>('[data-act]')?.dataset.act
-  const swatch = t.closest<HTMLElement>('[data-color]')
+  const swatch = t.closest<HTMLElement>('[data-color]'), chat = t.closest<HTMLElement>('[data-chat]')
   if (!open) return
   if (swatch) edit({ op: 'color', botId: open, color: swatch.dataset.color || null })
   else if (wear) edit({ op: 'toggleWear', botId: open, item: wear.dataset.wear as ItemId })
   else if (act === 'close') { open = null; chatError = ''; saveUi(); renderUI() }
   else if (act === 'rename') { tabEdit = `name:${open}`; renderCard() }
-  else if (act === 'chat') {
+  else if (act === 'chat' || chat) {
     chatError = ''
-    orca.plugin.request('plaza.openChat', { botId: open }).catch(err => { chatError = `Couldn't open the chat: ${err?.message ?? err}`; renderCard() })
+    openChat(open, chat?.dataset.chat, msg => { chatError = `Couldn't open the chat: ${msg}`; renderCard() })
   }
 })
 $('card').addEventListener('change', e => {

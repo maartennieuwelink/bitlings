@@ -146,7 +146,7 @@ export async function readSlow(orca: OrcaWorkerApi, deps: Deps = { runOrca }, la
     // Orca records no run end time; only a skipped run's precheck end is exact. Chats outlive their run, so no other source is.
     const endedAt = outcome === 'skipped' ? r.precheckResult?.completedAt ?? null : null
     const cost = r.usage?.estimatedCostUsd
-    return [{ id: r.id, botId, outcome, startedAt: r.startedAt ?? r.createdAt, endedAt, ...(typeof cost === 'number' ? { costUsd: cost } : {}) }]
+    return [{ id: r.id, botId, outcome, startedAt: r.startedAt ?? r.createdAt, endedAt, ...(typeof cost === 'number' ? { costUsd: cost } : {}), ...(typeof r.chatSessionId === 'string' ? { chatId: r.chatSessionId } : {}) }]
   })
   return { found, chatToBot, runs, agents, errors, done }
 }
@@ -155,13 +155,14 @@ export async function readSlow(orca: OrcaWorkerApi, deps: Deps = { runOrca }, la
 export function applyStatus(slow: Slow, e: PluginEvents['agent.status.changed']): boolean {
   const chat = /^structured-agent-session-([^:]+)/.exec(e.paneKey)?.[1]
   const ws = e.workspaceListId ?? e.workspaceId
-  const botId = (chat && slow.chatToBot.get(chat)) || slow.found.find(b => b.workspaceId && b.workspaceId === ws)?.id
+  const chatBot = chat ? slow.chatToBot.get(chat) : undefined
+  const botId = chatBot || slow.found.find(b => b.workspaceId && b.workspaceId === ws)?.id
   if (!botId) return false
   // Keyed like agents.list rows (by session) so an event replaces the row it updates.
   const state = e.mainAgent?.state ?? e.state, at = e.mainAgent?.stateStartedAt ?? e.receivedAt
   slow.agents.get(botId)?.set(e.sessionId ?? e.paneKey, { state, stateStartedAt: at })
   const outcome = e.mainAgent?.outcome
-  if (state === 'done' && (outcome === 'success' || outcome === 'failure') && at > (slow.done.get(botId)?.at ?? -Infinity)) slow.done.set(botId, { at, ok: outcome === 'success' })
+  if (state === 'done' && (outcome === 'success' || outcome === 'failure') && at > (slow.done.get(botId)?.at ?? -Infinity)) slow.done.set(botId, { at, ok: outcome === 'success', ...(chatBot ? { chatId: chat! } : {}) })
   return true
 }
 
@@ -186,17 +187,18 @@ export function botsOf(slow: Slow): Bot[] {
 
 /** The newer of a live outcome and the latest failed run (by its start: Orca has no reliable end). */
 function lastOutcome(live: Outcome | undefined, runs: RunRecord[]): Outcome | null {
-  const failedAt = Math.max(-Infinity, ...runs.filter(r => r.outcome === 'failed').map(r => r.startedAt))
-  if (live && live.at >= failedAt) return live
-  return failedAt > -Infinity ? { at: failedAt, ok: false } : null
+  const failed = runs.filter(r => r.outcome === 'failed').reduce<RunRecord | null>((a, r) => a && a.startedAt >= r.startedAt ? a : r, null)
+  if (live && live.at >= (failed?.startedAt ?? -Infinity)) return live
+  return failed ? { at: failed.startedAt, ok: false, ...(failed.chatId ? { chatId: failed.chatId } : {}) } : null
 }
 
-/** Opens the bot's Home chat in Orca, the only outward action. */
-export async function openChat(orca: OrcaWorkerApi, botId: string, deps: Deps = { runOrca }): Promise<void> {
-  const { chats } = await deps.runOrca(['bot', 'chats', '--bot', botId]) as any
-  const home = chats?.find((c: any) => c.home && !c.closed)
-  if (!home) throw new Error(`bot ${botId} has no open Home chat`)
-  await deps.runOrca(['bot', 'chats', 'open', home.id, '--bot', botId, '--focus'])
+/** Opens one of the bot's chats in Orca (its Home chat unless `chatId` names another), the only outward action. */
+export async function openChat(orca: OrcaWorkerApi, botId: string, deps: Deps = { runOrca }, chatId?: string): Promise<void> {
+  const { chats } = await deps.runOrca(['bot', 'chats', '--bot', botId, ...(chatId ? ['--all'] : [])]) as any
+  // Panel input: only a chat Orca lists for this bot may be opened.
+  const chat = chatId ? chats?.find((c: any) => c.id === chatId) : chats?.find((c: any) => c.home && !c.closed)
+  if (!chat) throw new Error(chatId ? `bot ${botId} has no chat ${chatId}` : `bot ${botId} has no open Home chat`)
+  await deps.runOrca(['bot', 'chats', 'open', chat.id, '--bot', botId, '--focus'])
 }
 
 async function recentRuns(deps: Deps): Promise<any[]> {
