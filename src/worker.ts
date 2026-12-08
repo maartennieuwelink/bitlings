@@ -2,8 +2,8 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { Interaction, ItemId, RunRecord, Snapshot } from './core/model'
 import { evaluate } from './core/achievements'
-import { addPlaza, assign, award, load, reconcile, removePlaza, rename, renamePlaza, setColor, setSeen, toggleWear, type Saved } from './core/saved'
-import { applyStatus, openChat, readSlow, runOrca, STALE_MS, takeSnapshot, type Slow } from './orca/adapter'
+import { addPlaza, assign, award, displayName, load, reconcile, removePlaza, rename, renamePlaza, setColor, setSeen, toggleWear, type Saved } from './core/saved'
+import { applyStatus, botsOf, openChat, readSlow, runOrca, STALE_MS, takeSnapshot, type Slow } from './orca/adapter'
 import type { PlazaEdit, PlazaState } from './protocol'
 
 export type WorkerDeps = {
@@ -27,6 +27,7 @@ const SHOW_SKIP_MS = 2000 // a refresh this recent makes the show-triggered poll
 const KEEP = 2000
 const RUNS_PER_BOT = 500
 const LEASE_MS = 15_000 // a panel's visible:true lasts this long unless re-sent
+const BAR = 'needs-you' // the status bar item in orca-plugin.json
 
 const rows = <T extends { id: string; startedAt: number }>(raw: unknown): T[] =>
   Array.isArray(raw) ? raw.filter((r): r is T => typeof r?.id === 'string' && typeof r.startedAt === 'number') : []
@@ -74,6 +75,9 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
   let chain: Promise<unknown> = Promise.resolve()
   let slow: Slow | null = null, slowAt = 0
   let inFlight = 0, lastDone = -Infinity // refreshes (get or poll) running, and when the last one ended
+  let nick = new Map<string, string>() // display names as of the last refresh
+  let barSig = '', toldPrimed = false
+  const told = new Map<string, number>() // per bot, the needs-you spell already notified (by its start)
   // One writer at a time: polls and edits both read-modify-write storage.
   const locked = <T,>(fn: () => Promise<T>): Promise<T> => { const p = chain.then(fn); chain = p.catch(() => {}); return p }
 
@@ -116,7 +120,30 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
       lastSig = sig
     }
     last = { snapshot: { ...snapshot, interactions, runs }, progress, errors }
+    nick = new Map(snapshot.bots.map(b => [b.id, displayName(saved, b)]))
+    attend()
     return payload(saved)
+  }
+
+  /** Bots that need the person, outside the panel: a count in the status bar, and a notification for each new
+   *  one while no panel shows the park. The first look only records, so opening Orca doesn't notify old news. */
+  const attend = () => {
+    if (!slow || stopped) return
+    const needy = botsOf(slow).filter(b => b.state === 'needs-you'), who = needy.map(b => nick.get(b.id) ?? b.name)
+    const sig = who.join('\n')
+    if (sig !== barSig) {
+      barSig = sig
+      const text = needy.length === 1 ? '1 bot needs you' : `${needy.length} bots need you`
+      void orca.host.call('statusBar.update', needy.length ? { id: BAR, text, tone: 'warning', tooltip: `Bitlings: ${who.join(', ')}`, visible: true } : { id: BAR, visible: false })
+        .catch(e => orca.log(`status bar: ${e instanceof Error ? e.message : String(e)}`))
+    }
+    needy.forEach((b, i) => {
+      if (b.stateSince <= (told.get(b.id) ?? -Infinity)) return
+      told.set(b.id, b.stateSince)
+      if (toldPrimed && !visible.size) void orca.host.call('notifications.show', { title: `${who[i]} needs you`, body: 'Open Bitlings to see who is waiting.' })
+        .catch(e => orca.log(`notification: ${e instanceof Error ? e.message : String(e)}`))
+    })
+    toldPrimed = true
   }
 
   /** One refresh at a time through the lock; counted so ticks and shows can skip instead of queueing. */
@@ -147,8 +174,10 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
     timer = deps.setInterval(poll, visible.size ? VISIBLE_MS : HIDDEN_MS)
   }
   reschedule()
-  // Live state between slow reads; the next poll publishes it.
-  const sub = orca.events.on('agent.status.changed', e => { if (slow) applyStatus(slow, e) })
+  // Shown only once a bot needs you; the worker now runs from Orca's start, before any read.
+  void orca.host.call('statusBar.update', { id: BAR, visible: false }).catch(() => {})
+  // Live state between slow reads; the next poll publishes it, the status bar hears it now.
+  const sub = orca.events.on('agent.status.changed', e => { if (slow && applyStatus(slow, e)) attend() })
   stop = () => { if (timer !== undefined) deps.clearInterval(timer); timer = undefined; visible.clear(); stopped = true; sub.dispose() }
 
   orca.panels.handle('plaza.get', () => tracked(() => refresh(SLOW_VISIBLE_MS)))

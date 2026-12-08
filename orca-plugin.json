@@ -29,6 +29,13 @@
         "entry": "src/panel.html",
         "ui": "html"
       }
+    ],
+    "statusBarItems": [
+      {
+        "id": "needs-you",
+        "icon": "bot",
+        "tooltip": "Bitlings: bots that need you"
+      }
     ]
   },
   "capabilities": [
@@ -40,6 +47,9 @@
     },
     {
       "kind": "agent:read"
+    },
+    {
+      "kind": "notifications:show"
     }
   ]
 }

@@ -170,13 +170,18 @@ export async function takeSnapshot(orca: OrcaWorkerApi, now: number, deps: Deps 
   slow ??= await readSlow(orca, deps)
   const errors = [...slow.errors]
   const inbox = await attempt(errors, 'orchestration inbox', () => deps.runOrca(['orchestration', 'inbox', '--full']) as Promise<any>, { messages: [] })
-  const bots = slow.found.map((b): Bot => {
-    const { state, since } = liveState([...(slow.agents.get(b.id)?.values() ?? [])], b.paused)
-    return { id: b.id, name: b.name, state, stateSince: since, last: lastOutcome(slow.done.get(b.id), slow.runs.filter(r => r.botId === b.id)) }
-  })
+  const bots = botsOf(slow)
   const nameToBot = new Map(slow.found.map(b => [b.name, b.id]))
   const interactions = interactionsFrom(inbox?.messages ?? [], slow.chatToBot, nameToBot, now)
   return { snapshot: { bots, interactions, runs: slow.runs, takenAt: now }, errors, slow }
+}
+
+/** Each bot as `slow` knows it now; no Orca calls. */
+export function botsOf(slow: Slow): Bot[] {
+  return slow.found.map((b): Bot => {
+    const { state, since } = liveState([...(slow.agents.get(b.id)?.values() ?? [])], b.paused)
+    return { id: b.id, name: b.name, state, stateSince: since, last: lastOutcome(slow.done.get(b.id), slow.runs.filter(r => r.botId === b.id)) }
+  })
 }
 
 /** The newer of a live outcome and the latest failed run (by its start: Orca has no reliable end). */

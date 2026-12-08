@@ -28,7 +28,7 @@ function setup(opts: { storage?: Record<string, any>; inbox?: any } = {}) {
     setInterval: ((fn: () => void, ms: number) => { const t = { fn, ms }; timers.push(t); return t }) as any,
     clearInterval: ((t: any) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1) }) as any
   }
-  const host = mockHost({ capabilities: ['storage:own', 'workspace:read', 'agent:read'], storage: opts.storage, results: { 'workspace.list': fx('workspace-list'), 'agents.list': { agents: [] } } })
+  const host = mockHost({ capabilities: ['storage:own', 'workspace:read', 'agent:read', 'notifications:show'], storage: opts.storage, results: { 'workspace.list': fx('workspace-list'), 'agents.list': { agents: [] } } })
   /** Fires the current timer once per elapsed interval, moving the clock, and lets each poll settle. */
   const advance = async (ms: number) => {
     for (let left = ms; timers.length && left >= timers[0].ms; ) {
@@ -277,5 +277,25 @@ test('openChat for a bot not in the last snapshot rejects without running orca',
   const before = { ...s.state.calls }
   await assert.rejects(w.request('plaza.openChat', { botId: 'x & calc' }), /unknown bot/)
   assert.deepEqual(s.state.calls, before)
+  await w.deactivate()
+})
+
+test('a bot that needs you shows in the status bar, and notifies only while no panel is open', async () => {
+  const s = setup(); const w = await s.mount()
+  const bar = () => s.host.callsOf('statusBar.update').at(-1) as any
+  assert.deepEqual(bar(), { id: 'needs-you', visible: false })
+  await w.request('plaza.get')
+  const blocked = (sessionId: string, at: number) => w.emit('agent.status.changed', { workspaceId: null, paneKey: 'structured-agent-session-5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf:tab', state: 'blocked', receivedAt: at, mainAgent: { state: 'blocked', stateStartedAt: at }, sessionId })
+  await blocked('s1', NOW); await settle()
+  assert.equal(bar().text, '1 bot needs you')
+  assert.match(bar().tooltip, /Reviewer/)
+  assert.deepEqual(s.host.callsOf('notifications.show'), [{ title: 'Reviewer needs you', body: 'Open Bitlings to see who is waiting.' }])
+  await w.request('plaza.visible', { visible: true }, { panel: 'p' })
+  await blocked('s2', NOW + 1000); await settle()
+  assert.equal(s.host.callsOf('notifications.show').length, 1) // the panel shows it already
+  await w.emit('agent.status.changed', { workspaceId: null, paneKey: 'structured-agent-session-5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf:tab', state: 'done', receivedAt: NOW + 2000, mainAgent: { state: 'done', stateStartedAt: NOW + 2000 }, sessionId: 's1' })
+  await w.emit('agent.status.changed', { workspaceId: null, paneKey: 'structured-agent-session-5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf:tab', state: 'done', receivedAt: NOW + 2000, mainAgent: { state: 'done', stateStartedAt: NOW + 2000 }, sessionId: 's2' }); await settle()
+  assert.deepEqual(bar(), { id: 'needs-you', visible: false })
+  assert.deepEqual(s.host.refusals, [])
   await w.deactivate()
 })
