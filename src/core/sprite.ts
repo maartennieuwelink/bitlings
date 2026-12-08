@@ -29,7 +29,7 @@ const TOP: Record<ItemId, string[]> = {
   sunglasses: ['............', '............', '............'], // the eye row, in buildSprite
   scarf: [...Array(9).fill('............'), '.AAAAAAAAAA.', '.......AA...', '.......AA...'],
 }
-const ACCENT: Record<ItemId, string> = { tophat: '#222', glasses: '#111', beanie: '#ffd23f', headphones: '#444', santa: '#d62828', crown: '#ffc107', wizard: '#5a3fc0', nightcap: '#4aa3ff', bowtie: '#e63946', partyhat: '#ff5f8f', umbrella: '#2fc4b2', earlybird: '#4aa3ff', coin: '#ffc107', flowercrown: '#3f8f3f', sunglasses: '#111', scarf: '#e07a2e' }
+const ACCENT: Record<ItemId, string> = { tophat: '#222', glasses: '#111', beanie: '#ffd23f', headphones: '#444', santa: '#d62828', crown: '#ffc107', wizard: '#5a3fc0', nightcap: '#4aa3ff', bowtie: '#e63946', partyhat: '#ff5f8f', umbrella: '#e63946', earlybird: '#4aa3ff', coin: '#ffc107', flowercrown: '#3f8f3f', sunglasses: '#111', scarf: '#e07a2e' }
 const INK: Record<string, string> = { W: '#fff', K: '#111', R: '#e63946', Y: '#ffd23f' }
 const EMPTY = '............'
 const LEGS = [['..KK....KK..', '..KK....KK..'], ['..KK....KK..', '.KK......KK.'], ['...KK..KK...', '...KK..KK...']]

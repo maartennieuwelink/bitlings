@@ -8,7 +8,7 @@ import type { PlazaState } from './protocol'
 const NOW = Date.now(), MIN = 60_000, HOUR = 60 * MIN
 const bot = (id: string, name: string, state: BotState = 'idle', since = 12 * MIN): Bot => ({ id, name, state, stateSince: NOW - since })
 const prog = (have: Partial<Record<ItemId, number>> = {}): Partial<Record<ItemId, Progress>> =>
-  ({ tophat: { have: have.tophat ?? 3, need: 10 }, glasses: { have: have.glasses ?? 0, need: 1 }, beanie: { have: have.beanie ?? 2, need: 7 }, headphones: { have: have.headphones ?? 0, need: 3 }, partyhat: { have: have.partyhat ?? 1, need: 1 }, crown: { have: have.crown ?? 14, need: 100 }, wizard: { have: have.wizard ?? 4, need: 30 }, bowtie: { have: have.bowtie ?? 2, need: 25 }, nightcap: { have: have.nightcap ?? 0, need: 1 } })
+  ({ tophat: { have: have.tophat ?? 3, need: 10 }, glasses: { have: have.glasses ?? 0, need: 1 }, beanie: { have: have.beanie ?? 2, need: 7 }, headphones: { have: have.headphones ?? 0, need: 3 }, partyhat: { have: have.partyhat ?? 1, need: 1 }, crown: { have: have.crown ?? 14, need: 100 }, wizard: { have: have.wizard ?? 4, need: 30 }, bowtie: { have: have.bowtie ?? 2, need: 25 }, nightcap: { have: have.nightcap ?? 0, need: 1 }, earlybird: { have: have.earlybird ?? 0, need: 1 }, umbrella: { have: have.umbrella ?? 0, need: 1 }, coin: { have: have.coin ?? 3, need: 7 } })
 
 function plaza(opts: { bots: Bot[]; plazas?: [string, string][]; assignment?: Record<string, string>; interactions?: Interaction[]; runs?: RunRecord[]; prefs?: Saved['prefs']; progress?: PlazaState['progress']; errors?: string[] }): PlazaState {
   const plazas = (opts.plazas ?? [['main', 'My bots']]).map(([id, name]) => ({ id, name }))
@@ -41,18 +41,24 @@ export default defineCheck({
     bots: [...crew, bot('b-post', 'Poster', 'needs-you')], plazas: three, assignment: { 'b-post': 'work', 'b-writer': 'lab' },
   })),
   'card-open': stub(plaza({
-    bots: crew, plazas: three,
+    bots: [{ ...crew[0], nextRunAt: NOW + 2 * HOUR + 10 * MIN }, ...crew.slice(1)], plazas: three,
     prefs: { 'b-scout': { nickname: 'Skipper', earned: ['partyhat', 'tophat', 'glasses'], worn: ['tophat'] } },
     progress: { 'b-scout': prog({ tophat: 14, glasses: 2, beanie: 4, headphones: 1 }) },
     runs: [
       { id: 'r1', botId: 'b-scout', outcome: 'finished', startedAt: NOW - 2 * HOUR, endedAt: null, costUsd: 0.42 },
       { id: 'r0', botId: 'b-scout', outcome: 'finished', startedAt: NOW - 30 * MIN, endedAt: null, costUsd: 0.07 },
-      { id: 'r2', botId: 'b-scout', outcome: 'skipped', startedAt: NOW - 4 * HOUR, endedAt: null },
-      { id: 'r3', botId: 'b-scout', outcome: 'failed', startedAt: NOW - 26 * HOUR, endedAt: NOW - 26 * HOUR },
+      { id: 'r2', botId: 'b-scout', outcome: 'skipped', startedAt: NOW - 10 * MIN, endedAt: NOW - 10 * MIN, note: 'precheck: no open PRs' },
+      { id: 'r3', botId: 'b-scout', outcome: 'failed', startedAt: NOW - 50 * MIN, endedAt: NOW - 50 * MIN, chatId: 'c-failed' },
     ],
     interactions: [{ id: 'i1', fromBotId: 'b-scout', toBotId: 'b-review', startedAt: NOW - 3 * HOUR, endedAt: NOW - 3 * HOUR + MIN }],
     errors: ['automations runs: orca exited with code 1'],
   }), { 'panel.ui': { active: 'main', open: 'b-scout' } }),
+  // New wardrobe items in the park: umbrella, early bird over a top hat, gold coin, and the season's free item.
+  'wardrobe-new': stub(plaza({
+    bots: crew,
+    prefs: { 'b-scout': { nickname: null, earned: ['umbrella'], worn: ['umbrella'] }, 'b-review': { nickname: null, earned: ['tophat', 'earlybird'], worn: ['tophat', 'earlybird'] },
+      'b-writer': { nickname: null, earned: ['coin'], worn: ['coin', 'sunglasses'] }, 'b-plan': { nickname: null, earned: [], worn: ['santa', 'scarf', 'flowercrown'] } },
+  })),
   // Reviewer's last task failed (rain cloud); Planner just finished one (no jump on a first load).
   'plaza-life': stub(plaza({
     bots: [crew[0], { ...crew[1], last: { at: NOW - 5 * MIN, ok: false } }, crew[2], { ...crew[3], last: { at: NOW - MIN, ok: true } }],

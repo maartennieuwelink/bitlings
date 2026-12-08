@@ -319,8 +319,7 @@ function renderCard(): void {
     <h4>Colour</h4>
     <div class="sw">${PALETTE.map(c => `<button data-color="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" data-color-pick value="${color}" title="Pick any colour">${prefs?.color ? `<button class="link" data-color="" title="Back to ${colorFor(bot.id)}">reset</button>` : ''}</div>
     <h4>Wardrobe · ${esc(name)}</h4>
-    <div class="items">${ITEMS.map(([id, title, how]) => {
-      if (DEFAULT_ITEMS.includes(id) && SEASON_ITEM[env.season] !== id) return `<div class="it lock" tabindex="0" data-tip="${how}" aria-label="${title}, ${how.toLowerCase()}."><i data-item="${id}"></i>${title}<span>later</span></div>`
+    <div class="items">${ITEMS.filter(([id]) => !DEFAULT_ITEMS.includes(id) || SEASON_ITEM[env.season] === id).map(([id, title, how]) => { // other seasons' free items wait
       if (owns(prefs, id)) return `<button class="it${worn.includes(id) ? ' wear' : ''}" data-wear="${id}" title="${title}: ${how}. Click to ${worn.includes(id) ? 'take off' : 'wear'}."><i data-item="${id}"></i>${title}<span class="muted">${worn.includes(id) ? 'wearing' : DEFAULT_ITEMS.includes(id) ? 'free' : 'earned'}</span></button>`
       const p = s.progress[bot.id]?.[id] ?? { have: 0, need: 1 }, have = Math.min(p.have, p.need)
       return `<div class="it lock" tabindex="0" data-tip="${how}" aria-label="${title}, locked. ${how}. ${have} of ${p.need}."><i data-item="${id}"></i>${title}<span>${have}/${p.need}</span><div class="bar"><i style="width:${Math.round(100 * have / p.need)}%"></i></div></div>`
