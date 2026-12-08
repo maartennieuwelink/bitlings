@@ -182,7 +182,7 @@ test('a stored chat still open whose mail is gone ends 10 min after it started',
   await w.deactivate()
 })
 
-test("runs keep only finished and failed, newest 500 per bot; one bot's skips never evict another's finishes", async () => {
+test("runs keep finished and failed, newest 500 per bot, plus each bot's newest skip; skips never evict finishes", async () => {
   const SOCIALS = 'e1afadad-16aa-4f53-b1aa-1c6017c90036'
   const run = (id: string, botId: string, outcome: string, startedAt: number) => ({ id, botId, outcome, startedAt, endedAt: null })
   const stored = [
@@ -191,14 +191,16 @@ test("runs keep only finished and failed, newest 500 per bot; one bot's skips ne
     ...Array.from({ length: 600 }, (_, i) => run(`fin${i}`, REVIEWER, 'finished', NOW - 3000 - i)),
   ]
   const s = setup({ storage: { runs: stored } })
-  s.state.runs = [{ ...fx('runs').runs[0], id: 'fresh-skip', status: 'skipped_precheck', startedAt: NOW + 1 }] // a Reviewer run
+  const precheckResult = { ...fx('runs').runs[0].precheckResult, exitCode: 1, stdout: 'precheck: no open PRs\n' }
+  s.state.runs = [{ ...fx('runs').runs[0], id: 'fresh-skip', status: 'skipped_precheck', startedAt: NOW + 1, precheckResult }] // a Reviewer run
   const w = await s.mount()
   const r = await w.request('plaza.get')
-  const mine = (id: string) => r.snapshot.runs.filter(x => x.botId === id)
+  const mine = (id: string, outcome = 'finished') => r.snapshot.runs.filter(x => x.botId === id && x.outcome === outcome)
   assert.equal(mine(SOCIALS).length, 5)
   assert.equal(mine(REVIEWER).length, 500)
   assert.equal(mine(REVIEWER)[0].id, 'fin0')
-  assert.ok(r.snapshot.runs.every(x => x.outcome === 'finished' || x.outcome === 'failed'))
+  assert.deepEqual(mine(REVIEWER, 'skipped').map(x => [x.id, x.note]), [['fresh-skip', 'precheck: no open PRs']])
+  assert.equal(mine(SOCIALS, 'skipped').length, 0)
   await w.deactivate()
 })
 

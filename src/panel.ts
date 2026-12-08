@@ -9,7 +9,7 @@ import { today } from './core/today'
 import { emptyMessage, type PlazaEdit, type PlazaState } from './protocol'
 
 const MIN_FIELD_H = 260, SCALE = 3, HEARTBEAT_MS = 5000, SPARKLE_MS = 2000, WARMUP_MS = 15000
-const CHEER_MS = 1600, HEART_MS = 1500, CLOUD_MAX_AGE_MS = 24 * 3_600_000
+const CHEER_MS = 1600, HEART_MS = 1500, SHRUG_MS = 3000, CLOUD_MAX_AGE_MS = 24 * 3_600_000
 const ITEMS: [ItemId, string, string][] = [
   ['santa', 'Santa', 'Free for every bot'],
   ['partyhat', 'Party hat', 'Finish your first run'],
@@ -40,9 +40,9 @@ const seedOf = (s: string) => [...s].reduce((h, ch) => Math.imul(h ^ ch.charCode
 let state: PlazaState | null = null
 let active = '', open: string | null = null, tabEdit: string | null = null, chatError = ''
 const worlds = new Map<string, World>()
-const sparkleUntil = new Map<string, number>(), cheerUntil = new Map<string, number>(), heartUntil = new Map<string, number>()
+const sparkleUntil = new Map<string, number>(), cheerUntil = new Map<string, number>(), heartUntil = new Map<string, number>(), shrugUntil = new Map<string, number>()
 /** Per bot, the newest success this panel has seen; primed: the first data only records, so old news doesn't make anyone jump. */
-const okSeen = new Map<string, number>()
+const okSeen = new Map<string, number>(), skipSeen = new Map<string, number>()
 let primed = false
 const seenSent = new Set<string>() // failures already reported seen, so a re-render doesn't send it again
 let notice: { text: string; detail: string } | null = null // our own failure, shown in the muted footer
@@ -89,6 +89,12 @@ function apply(next: PlazaState): void {
     if (primed) cheerUntil.set(b.id, now + CHEER_MS)
     okSeen.set(b.id, b.last.at)
   }
+  for (const r of state.snapshot.runs) { // newest skip per bot only (the worker keeps no more)
+    const at = r.endedAt ?? r.startedAt
+    if (r.outcome !== 'skipped' || at <= (skipSeen.get(r.botId) ?? -Infinity)) continue
+    if (primed) shrugUntil.set(r.botId, now + SHRUG_MS)
+    skipSeen.set(r.botId, at)
+  }
   primed = true
   renderUI()
   draw(0)
@@ -99,7 +105,7 @@ const unseenFailure = (b: Bot) => !!b.last && !b.last.ok && Date.now() - b.last.
 /** Live effects by bot id; expired ones are dropped. */
 function fxNow(t: number): Fx {
   const live = (m: Map<string, number>) => { for (const [id, until] of m) if (until <= t) m.delete(id); return new Set(m.keys()) }
-  return { cheer: live(cheerUntil), heart: live(heartUntil), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
+  return { cheer: live(cheerUntil), heart: live(heartUntil), shrug: live(shrugUntil), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
 }
 
 /** Opens the bot's Home chat in Orca, or the chat `chatId` names. */
@@ -248,14 +254,15 @@ function spriteCanvas(color: string, worn: ItemId[], pose: 'stand' | 'sleep' | '
 }
 
 function recentWork(bot: Bot, nameOf: Record<string, string>): string {
-  const runs = state!.snapshot.runs.filter(r => r.botId === bot.id && (r.outcome === 'finished' || r.outcome === 'failed'))
-    .map(r => ({ t: r.endedAt ?? r.startedAt, ok: r.outcome === 'finished', text: r.outcome === 'finished' ? 'run finished' : 'run failed', chat: r.outcome === 'failed' ? r.chatId : undefined }))
+  const runs = state!.snapshot.runs.filter(r => r.botId === bot.id && r.outcome !== 'other')
+    .map(r => ({ t: r.endedAt ?? r.startedAt, ok: r.outcome !== 'failed', skip: r.outcome === 'skipped', chat: r.outcome === 'failed' ? r.chatId : undefined,
+      text: r.outcome === 'finished' ? 'run finished' : r.outcome === 'failed' ? 'run failed' : `nothing to do${r.note ? `: ${r.note}` : ''}` }))
   const chats = interactions().filter(i => i.fromBotId !== i.toBotId && (i.fromBotId === bot.id || i.toBotId === bot.id))
     .map(i => ({ t: i.startedAt, ok: true, text: `chatted with ${nameOf[i.fromBotId === bot.id ? i.toBotId : i.fromBotId]}` }))
   // A live outcome that isn't a failed run's (those are already listed, at the same time).
   const live = bot.last && !runs.some(r => r.t === bot.last!.at) ? [{ t: bot.last.at, ok: bot.last.ok, text: bot.last.ok ? 'finished a task' : 'a task failed', chat: bot.last.ok ? undefined : bot.last.chatId }] : []
-  const rows: { t: number; ok: boolean; text: string; chat?: string }[] = [...runs, ...live, ...chats].sort((a, b) => b.t - a.t).slice(0, 3)
-  return rows.length ? rows.map(r => `<div><span class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✔' : '✖'}</span> ${esc(r.text)} · ${ago(r.t)}${r.chat ? ` <button class="link" data-chat="${esc(r.chat)}" title="Open the chat this ran in">see why →</button>` : ''}</div>`).join('') : '<div class="muted">Nothing yet.</div>'
+  const rows: { t: number; ok: boolean; text: string; chat?: string; skip?: boolean }[] = [...runs, ...live, ...chats].sort((a, b) => b.t - a.t).slice(0, 3)
+  return rows.length ? rows.map(r => `<div><span class="${r.skip ? 'muted' : r.ok ? 'ok' : 'bad'}">${r.skip ? '–' : r.ok ? '✔' : '✖'}</span> ${esc(r.text)} · ${ago(r.t)}${r.chat ? ` <button class="link" data-chat="${esc(r.chat)}" title="Open the chat this ran in">see why →</button>` : ''}</div>`).join('') : '<div class="muted">Nothing yet.</div>'
 }
 
 function todayLine(bot: Bot): string {

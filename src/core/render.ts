@@ -63,6 +63,8 @@ const FALL: Partial<Record<Season, { cols: string[]; n: number; size: number; sl
 const PIGEON = { stand: ['...hh.', '.bbbho', 'bbbbb.', '.o.o..'], peck: ['......', '.bbb..', 'bbbbhh', '.o.o.o'], flyA: ['ww....', '.wwbhh', '.bbbbo', '......'], flyB: ['......', '.bbbhh', 'wwbbbo', 'w.....'] }
 const PIGEON_PAL = { b: '#9aa0aa', h: '#5a6170', o: '#e0a040', w: '#7d838e' }
 const HEART = ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..']
+const CLIPBOARD = ['.BKB.', 'BWWWB', 'BKKWB', 'BWWWB', 'BKKKB', 'BBBBB']
+const CLIPBOARD_PAL = { B: '#8b5a2b', W: '#fff', K: '#666' }
 const CLOUD = ['..ggg..', '.ggggg.', 'ggggggg', '.gggggg']
 const BENCH_PAL = { B: '#8b5a2b', b: '#6b4423', K: '#2a2a33' }
 const FLOWER_PAL = { r: '#ff5f8f', y: '#ffd23f' }
@@ -118,8 +120,9 @@ const poseOf = (c: Cousin): Pose => c.activity === 'paused' ? 'sleep' : c.activi
 /** Per-cousin time offset, so blinks and breaths don't happen in sync. */
 const phaseOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return (h >>> 0) % 5000 }
 
-/** Short-lived effects the panel asks for, by bot id: a jump with a ✓ (a finished run), a heart (petted), a rain cloud (an unseen failure). */
-export interface Fx { cheer?: ReadonlySet<string>; heart?: ReadonlySet<string>; cloud?: ReadonlySet<string> }
+/** Short-lived effects the panel asks for, by bot id: a jump with a ✓ (a finished run), a heart (petted), a rain cloud (an unseen failure),
+ *  a look at the clipboard (a run skipped: nothing to do). */
+export interface Fx { cheer?: ReadonlySet<string>; heart?: ReadonlySet<string>; cloud?: ReadonlySet<string>; shrug?: ReadonlySet<string> }
 const NO_FX: Fx = {}
 
 /** Vertical offset of the sprite: cheering cousins leap, walkers bob, working/chatting cousins hop, needs-you cousins jump, idlers breathe. */
@@ -157,6 +160,14 @@ function laptop(ctx: CanvasRenderingContext2D, w: World, c: Cousin, scale: numbe
   ctx.fillStyle = tone('#888'); ctx.fillRect(x, y + 4 * scale, lw, scale)
 }
 
+/** The clipboard a cousin checks when a run had nothing to do (5x6 grid), held up on the side it faces. */
+function clipboard(ctx: CanvasRenderingContext2D, w: World, c: Cousin, scale: number, tone: (c: string) => string): void {
+  const cw = 5 * scale, gap = 6 * scale
+  let left = c.facing < 0 ? c.x - gap - cw : c.x + gap
+  if (left < 0 || left + cw > w.width) left = c.facing < 0 ? c.x + gap : c.x - gap - cw
+  art(ctx, CLIPBOARD, CLIPBOARD_PAL, Math.round(left), Math.round(c.y - 10 * scale), tone, scale)
+}
+
 export function drawWorld(ctx: CanvasRenderingContext2D, w: World, names: Record<string, string>, worn: Record<string, ItemId[]>, colors: Record<string, string>, tMs: number, scale: 3, env: Env = DAY, ground?: CanvasImageSource, fx: Fx = NO_FX): void {
   ctx.imageSmoothingEnabled = false
   const sc = w.scene
@@ -176,6 +187,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, names: Record
     const wiggle = fx.heart?.has(c.botId) && Math.floor(tMs / 120) % 2 === 1 // a petted cousin looks left and right
     paintSprite(ctx, buildSprite(colors[c.botId] ?? '#888', worn[c.botId] ?? [], poseOf(c), legsOf(c, tMs), blinks(c, tMs)), left, top, scale, (c.facing < 0) !== !!wiggle, tone)
     if (c.activity === 'working') laptop(ctx, w, c, scale, tone)
+    else if (fx.shrug?.has(c.botId)) clipboard(ctx, w, c, scale, tone)
   }])
   for (const [i, p] of w.pigeons.entries()) if (p.mode !== 'away') items.push([p.y, () => {
     const frame = p.mode === 'peck' ? (Math.floor((tMs + i * 333) / 400) % 3 ? PIGEON.stand : PIGEON.peck) : Math.floor(tMs / 100) % 2 ? PIGEON.flyA : PIGEON.flyB

@@ -39,10 +39,12 @@ const closeGone = (old: Interaction[], fresh: Interaction[]): Interaction[] => {
   const seen = new Set(fresh.map(i => i.id))
   return old.map(i => i.endedAt === null && !seen.has(i.id) ? { ...i, endedAt: i.startedAt + STALE_MS } : i)
 }
-/** Only finished and failed runs matter (achievements, the card); newest RUNS_PER_BOT per bot. */
+/** Finished and failed runs (achievements, the card), newest RUNS_PER_BOT per bot, plus each bot's newest
+ *  skipped run (the card says why), which doesn't count: a bot that checks often skips a lot. */
 const keepRuns = (runs: RunRecord[]): RunRecord[] => {
-  const n = new Map<string, number>()
+  const n = new Map<string, number>(), skipped = new Set<string>()
   return runs.filter(r => {
+    if (r.outcome === 'skipped') return !skipped.has(r.botId) && !!skipped.add(r.botId)
     if (r.outcome !== 'finished' && r.outcome !== 'failed') return false
     const count = (n.get(r.botId) ?? 0) + 1
     n.set(r.botId, count)

@@ -11,5 +11,6 @@ export interface Outcome { at: number; ok: boolean; chatId?: string }
 export interface Bot { id: string; name: string; state: BotState; stateSince: number; last?: Outcome | null }
 export interface Interaction { id: string; fromBotId: string; toBotId: string; startedAt: number; endedAt: number | null }
 export type RunOutcome = 'finished' | 'failed' | 'skipped' | 'other'
-export interface RunRecord { id: string; botId: string; outcome: RunOutcome; startedAt: number; endedAt: number | null; costUsd?: number; chatId?: string }
+/** note: for a skipped run, the last line its precheck printed (why there was nothing to do). */
+export interface RunRecord { id: string; botId: string; outcome: RunOutcome; startedAt: number; endedAt: number | null; costUsd?: number; chatId?: string; note?: string }
 export interface Snapshot { bots: Bot[]; interactions: Interaction[]; runs: RunRecord[]; takenAt: number }

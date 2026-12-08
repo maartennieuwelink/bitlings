@@ -58,6 +58,12 @@ export function runOrca(args: string[]): Promise<unknown> {
   })
 }
 
+/** The last line a precheck printed, cut to fit the card. */
+export function precheckNote(stdout: unknown): string {
+  const line = typeof stdout === 'string' ? stdout.split('\n').map(l => l.trim()).filter(Boolean).at(-1) ?? '' : ''
+  return line.length > 120 ? line.slice(0, 119) + '…' : line
+}
+
 export function mapRunStatus(status: string): RunOutcome {
   if (status === 'completed') return 'finished'
   if (status.endsWith('_failed')) return 'failed'
@@ -146,7 +152,8 @@ export async function readSlow(orca: OrcaWorkerApi, deps: Deps = { runOrca }, la
     // Orca records no run end time; only a skipped run's precheck end is exact. Chats outlive their run, so no other source is.
     const endedAt = outcome === 'skipped' ? r.precheckResult?.completedAt ?? null : null
     const cost = r.usage?.estimatedCostUsd
-    return [{ id: r.id, botId, outcome, startedAt: r.startedAt ?? r.createdAt, endedAt, ...(typeof cost === 'number' ? { costUsd: cost } : {}), ...(typeof r.chatSessionId === 'string' ? { chatId: r.chatSessionId } : {}) }]
+    const note = outcome === 'skipped' ? precheckNote(r.precheckResult?.stdout) : ''
+    return [{ id: r.id, botId, outcome, startedAt: r.startedAt ?? r.createdAt, endedAt, ...(typeof cost === 'number' ? { costUsd: cost } : {}), ...(typeof r.chatSessionId === 'string' ? { chatId: r.chatSessionId } : {}), ...(note ? { note } : {}) }]
   })
   return { found, chatToBot, runs, agents, errors, done }
 }

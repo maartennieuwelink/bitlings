@@ -1,7 +1,7 @@
 import { assert, test, mockHost, mountWorker } from 'orca/testing'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { readFileSync } from 'node:fs'
-import { findBots, mapRunStatus, runOutcome, liveState, interactionsFrom, takeSnapshot, openChat, runOrca, isAllowed, cliPath, readSlow, applyStatus } from './adapter'
+import { findBots, mapRunStatus, precheckNote, runOutcome, liveState, interactionsFrom, takeSnapshot, openChat, runOrca, isAllowed, cliPath, readSlow, applyStatus } from './adapter'
 
 // Fixtures are real CLI / host payloads (redacted); see the Task 6 report for the two constructed rows.
 const fx = (n: string): any => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url), 'utf8'))
@@ -292,4 +292,11 @@ test("a bot's last outcome: the latest of a live done event and a failed run", a
   // A fresh slow read keeps the live outcomes it is handed.
   const again = await readSlow(orca, fakeOrca(), slow.found, slow.done)
   assert.deepEqual(again.done.get(BOT.reviewer), { at: NOW - 2 * MIN, ok: true })
+})
+
+test("a skipped run's note is the precheck's last printed line, cut to 120 characters", () => {
+  assert.equal(precheckNote('checking...\nprecheck: no new PRs\n\n'), 'precheck: no new PRs')
+  assert.equal(precheckNote(''), '')
+  assert.equal(precheckNote(null), '')
+  assert.equal(precheckNote('x'.repeat(200)).length, 120)
 })
