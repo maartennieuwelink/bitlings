@@ -95,7 +95,6 @@ export function drawGround(ctx: CanvasRenderingContext2D, scene: Scene, env: Env
   ell(ctx, cx, cy, rx, ry, t('#c9b48a'), w, h)
   ctx.fillStyle = t('#b39e74')
   for (let x = 0; x + PX <= w; x += 12) ctx.fillRect(x, scene.pathY + 3 - (x % 24 ? 6 : 0), PX, PX)
-  if (snow) { ctx.fillStyle = t('#eef4f7'); for (let x = 6; x + 6 <= w; x += 21) ctx.fillRect(x, scene.pathY - 9, 6, 3) }
   ell(ctx, cx, cy, 33, 18, t('#8a8f99'), w, h); ell(ctx, cx, cy - 3, 27, 12, t('#6fa8dc'), w, h)
   ctx.fillStyle = t('#9fc9ef'); ctx.fillRect(cx - 12, cy - 6, 6, PX); ctx.fillRect(cx + 6, cy - 3, 9, PX)
 }
