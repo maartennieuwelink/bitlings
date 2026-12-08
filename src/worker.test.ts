@@ -301,3 +301,22 @@ test('a bot that needs you shows in the status bar, and notifies only while no p
   assert.deepEqual(s.host.refusals, [])
   await w.deactivate()
 })
+
+test('a bot already waiting when Orca starts shows in the status bar right away, without a notification', async () => {
+  const s = setup()
+  s.host.respond('agents.list', { agents: [{ terminalId: null, title: null, agent: 'claude', state: 'blocked', stateStartedAt: NOW - 1000, sessionId: 's0' }] })
+  const w = await s.mount(); await settle()
+  const bar = s.host.callsOf('statusBar.update').at(-1) as any
+  assert.match(bar.text, /need/)
+  assert.equal(s.host.callsOf('notifications.show').length, 0) // old news
+  await w.deactivate()
+})
+
+test('a second chat of a bot that is already waiting does not notify again', async () => {
+  const s = setup(); const w = await s.mount()
+  await w.request('plaza.get')
+  const blocked = (sessionId: string, at: number) => w.emit('agent.status.changed', { workspaceId: null, paneKey: 'structured-agent-session-5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf:tab', state: 'blocked', receivedAt: at, mainAgent: { state: 'blocked', stateStartedAt: at }, sessionId })
+  await blocked('s1', NOW); await blocked('s2', NOW + 1000); await settle()
+  assert.equal(s.host.callsOf('notifications.show').length, 1)
+  await w.deactivate()
+})

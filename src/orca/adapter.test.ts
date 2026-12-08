@@ -296,6 +296,7 @@ test("a bot's last outcome: the latest of a live done event and a failed run", a
 
 test("a skipped run's note is the precheck's last printed line, cut to 120 characters", () => {
   assert.equal(precheckNote('checking...\nprecheck: no new PRs\n\n'), 'precheck: no new PRs')
+  assert.equal(precheckNote('\x1b[32mprecheck: all clear\x1b[0m\n'), 'precheck: all clear')
   assert.equal(precheckNote(''), '')
   assert.equal(precheckNote(null), '')
   assert.equal(precheckNote('x'.repeat(200)).length, 120)

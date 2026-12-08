@@ -74,7 +74,7 @@ What it asks Orca for:
 - `agent:read` to see whether a bot is working or waiting for you.
 - `notifications:show` to tell you when a bot starts waiting for you while the panel is closed.
 
-To see your bots, it runs a few read-only `orca` commands: `bot list`, `bot chats`, `orchestration inbox`, `automations runs` and `automations list`, plus `bot chats open` when you ask it to open a chat.
+So the status bar stays up to date, Bitlings keeps running while Orca is open, checking about once a minute even when the panel is closed. To see your bots, it runs a few read-only `orca` commands: `bot list`, `bot chats`, `orchestration inbox`, `automations runs` and `automations list`, plus `bot chats open` when you ask it to open a chat.
 
 ## Hacking on it
 

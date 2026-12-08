@@ -24,7 +24,7 @@ const ITEMS: [ItemId, string, string][] = [
   ['earlybird', 'Early bird', 'Run a task between 5 and 7 am'],
   ['umbrella', 'Umbrella', 'Finish a run within an hour of a failed one'],
   ['bowtie', 'Bow tie', 'Chat with other bots 25 times'],
-  ['coin', 'Gold coin', '7 days in a row with runs costing under $1 a day'],
+  ['coin', 'Gold coin', '7 days in a row with runs, no failures, and every run priced at under $1 a day together'],
   ['wizard', 'Wizard', '30 days in a row with runs and no failures'],
   ['crown', 'Crown', 'Finish 100 runs'],
 ]
@@ -124,8 +124,8 @@ function fxNow(t: number): Fx {
 }
 
 /** Opens the bot's Home chat in Orca, or the chat `chatId` names. */
-const openChat = (botId: string, chatId: string | undefined, fail: (msg: string) => void) =>
-  orca.plugin.request('plaza.openChat', chatId ? { botId, chatId } : { botId }).catch(err => fail(String(err?.message ?? err)))
+const openChat = (botId: string, chatId: string | undefined, fail: (msg: string) => void): Promise<boolean> =>
+  orca.plugin.request('plaza.openChat', chatId ? { botId, chatId } : { botId }).then(() => true, err => { fail(String(err?.message ?? err)); return false })
 
 const saveUi = () => { orca.storage.set('panel.ui', { active, open }).catch(() => {}) }
 
@@ -207,12 +207,14 @@ canvas.addEventListener('click', e => {
   const t = performance.now(), rained = cloudAt(worldFor(active), e.offsetX, e.offsetY, t, fxNow(t), SCALE)
   const bot = bots().find(b => b.id === rained)
   if (bot?.last?.chatId) { // the cloud opens the failed run; seeing it there clears the cloud too
-    seenSent.add(`${bot.id}:${bot.last.at}`)
-    edit({ op: 'seen', botId: bot.id, at: bot.last.at })
-    openChat(bot.id, bot.last.chatId, msg => { notice = { text: "Couldn't open the failed run", detail: msg }; renderUI() })
+    const { at } = bot.last
+    void openChat(bot.id, bot.last.chatId, msg => { notice = { text: "Couldn't open the failed run", detail: msg }; renderUI() })
+      .then(ok => { if (ok && !seenSent.has(`${bot.id}:${at}`)) { seenSent.add(`${bot.id}:${at}`); edit({ op: 'seen', botId: bot.id, at }) } })
     return
   }
-  open = hitTest(worldFor(active), e.offsetX, e.offsetY, SCALE)
+  const hit = rained ?? hitTest(worldFor(active), e.offsetX, e.offsetY, SCALE) // a cloud without a chat opens its bot's card
+  if (hit !== open) wardrobeAll = false
+  open = hit
   chatError = ''
   saveUi(); renderUI()
 })
@@ -315,7 +317,7 @@ function renderCard(): void {
         : `<span class="nm">${esc(name)}</span><button class="link" data-act="rename">✎ rename</button>`}</div>
       <div style="margin-top:4px"><span class="badge" style="background:${bg}">${label}</span> &nbsp;<span id="dur"></span></div>
       <div class="muted" style="margin-top:4px">Orca bot: ${esc(bot.name)} · ${esc(plazaName)}</div>
-      ${bot.nextRunAt && bot.nextRunAt > Date.now() ? `<div class="muted" title="${esc(new Date(bot.nextRunAt).toLocaleString())}">Next run ${until(bot.nextRunAt)}</div>` : ''}
+      ${bot.state !== 'paused' && bot.nextRunAt && bot.nextRunAt > Date.now() ? `<div class="muted" title="${esc(new Date(bot.nextRunAt).toLocaleString())}">Next run ${until(bot.nextRunAt)}</div>` : ''}
     </div></div>
     <h4>Colour</h4>
     <div class="sw">${PALETTE.map(c => `<button data-color="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" data-color-pick value="${color}" title="Pick any colour">${prefs?.color ? `<button class="link" data-color="" title="Back to ${colorFor(bot.id)}">reset</button>` : ''}</div>

@@ -60,7 +60,8 @@ export function runOrca(args: string[]): Promise<unknown> {
 
 /** The last line a precheck printed, cut to fit the card. */
 export function precheckNote(stdout: unknown): string {
-  const line = typeof stdout === 'string' ? stdout.split('\n').map(l => l.trim()).filter(Boolean).at(-1) ?? '' : ''
+  // Strip terminal colour codes: a coloured precheck would show them as garbage on the card.
+  const line = typeof stdout === 'string' ? stdout.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').split('\n').map(l => l.trim()).filter(Boolean).at(-1) ?? '' : ''
   return line.length > 120 ? line.slice(0, 119) + '…' : line
 }
 
