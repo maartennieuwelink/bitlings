@@ -108,17 +108,17 @@ test('hidden: only the inbox every 60 s, the slow reads at most every 10 min; vi
   assert.equal(s.count('orchestration inbox'), inbox0 + 10)
   assert.deepEqual(slow(), once.map(n => n * 2))
 
-  await w.request('plaza.visible', { visible: true }, { panel: 'botplaza' })
+  await w.request('plaza.visible', { visible: true }, { panel: 'bitlings' })
   assert.deepEqual(s.timers.map(t => t.ms), [3000])
   await settle()
   const inbox1 = s.count('orchestration inbox'), twice = slow()
-  for (let i = 0; i < 4; i++) { await s.advance(12_000); await w.request('plaza.visible', { visible: true }, { panel: 'botplaza' }) }
+  for (let i = 0; i < 4; i++) { await s.advance(12_000); await w.request('plaza.visible', { visible: true }, { panel: 'bitlings' }) }
   assert.equal(s.count('orchestration inbox'), inbox1 + 16)
   assert.deepEqual(slow(), twice)
   await s.advance(12_000) // 60 s since the slow reads
   assert.deepEqual(slow(), once.map(n => n * 3))
 
-  await w.request('plaza.visible', { visible: false }, { panel: 'botplaza' })
+  await w.request('plaza.visible', { visible: false }, { panel: 'bitlings' })
   assert.deepEqual(s.timers.map(t => t.ms), [60_000])
   await w.deactivate()
   assert.equal(s.timers.length, 0)
