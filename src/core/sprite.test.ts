@@ -40,3 +40,10 @@ test('the early bird perches over a hat; the gold coin only changes the chest', 
   const a = buildSprite('#ff8a3d', [], 'stand'), b = buildSprite('#ff8a3d', ['coin'], 'stand')
   assert.deepEqual(a.map((r, i) => r.join() !== b[i].join() ? i : -1).filter(i => i >= 0), [9, 10, 11])
 })
+test('sunglasses only change the eye row; the scarf only the chest; flowers sit on the head', () => {
+  const a = buildSprite('#ff8a3d', [], 'stand')
+  const diff = (b: (string | null)[][]) => a.map((r, i) => r.join() !== b[i].join() ? i : -1).filter(i => i >= 0)
+  assert.deepEqual(diff(buildSprite('#ff8a3d', ['sunglasses'], 'stand')), [6])
+  assert.deepEqual(diff(buildSprite('#ff8a3d', ['scarf'], 'stand')), [9, 10, 11])
+  assert.deepEqual(diff(buildSprite('#ff8a3d', ['flowercrown'], 'stand')), [2])
+})

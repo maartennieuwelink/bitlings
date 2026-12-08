@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
-import { defaults, load, reconcile, displayName, rename, addPlaza, removePlaza, assign, award, toggleWear, setColor, setSeen } from './saved'
+import { defaults, load, reconcile, displayName, rename, addPlaza, removePlaza, assign, award, toggleWear, setColor, setSeen, owns } from './saved'
 import type { Saved } from './saved'
-import type { Bot } from './model'
+import { inSeason, type Bot, type ItemId } from './model'
 
 const bot = (id: string, name = id): Bot => ({ id, name, state: 'idle', stateSince: 0 })
 const withPrefs = (earned: any[], worn: any[] = []): Saved => ({ ...defaults(), prefs: { a: { nickname: null, earned, worn } } })
@@ -82,4 +82,12 @@ test('setSeen remembers the newest failure the user has looked at; load keeps on
   assert.equal(s.prefs.b.seen, 500)
   assert.equal(load(JSON.parse(JSON.stringify(s))).prefs.b.seen, 500)
   assert.equal(load({ prefs: { b: { seen: 'x' } } }).prefs.b.seen, undefined)
+})
+
+test("a free item shows only in its own season; earned items always do", () => {
+  const worn: ItemId[] = ['santa', 'glasses', 'scarf']
+  assert.deepEqual(inSeason(worn, 'winter'), ['santa', 'glasses'])
+  assert.deepEqual(inSeason(worn, 'autumn'), ['glasses', 'scarf'])
+  assert.deepEqual(inSeason(worn, 'spring'), ['glasses'])
+  assert.ok(owns(undefined, 'flowercrown')) // every bot has each season's item
 })

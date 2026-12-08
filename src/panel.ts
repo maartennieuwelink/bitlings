@@ -1,5 +1,5 @@
 // The plaza panel: one World per plaza tab, the active one animated on a canvas, plus the cousin card.
-import { DEFAULT_ITEMS, type Bot, type BotState, type ItemId } from './core/model'
+import { DEFAULT_ITEMS, inSeason, SEASON_ITEM, type Bot, type BotState, type ItemId } from './core/model'
 import { displayName, owns } from './core/saved'
 import { createWorld, setScene, step, MARGIN_PX, type World } from './core/sim'
 import { layoutScene, lightAt, seasonAt } from './core/scene'
@@ -11,7 +11,10 @@ import { emptyMessage, type PlazaEdit, type PlazaState } from './protocol'
 const MIN_FIELD_H = 260, SCALE = 3, HEARTBEAT_MS = 5000, SPARKLE_MS = 2000, WARMUP_MS = 15000
 const CHEER_MS = 1600, HEART_MS = 1500, SHRUG_MS = 3000, CLOUD_MAX_AGE_MS = 24 * 3_600_000
 const ITEMS: [ItemId, string, string][] = [
-  ['santa', 'Santa', 'Free for every bot'],
+  ['santa', 'Santa', 'Free in winter'],
+  ['flowercrown', 'Flowers', 'Free in spring'],
+  ['sunglasses', 'Shades', 'Free in summer'],
+  ['scarf', 'Scarf', 'Free in autumn'],
   ['partyhat', 'Party hat', 'Finish your first run'],
   ['tophat', 'Top hat', 'Finish 10 runs'],
   ['glasses', 'Glasses', 'Chat with another bot'],
@@ -57,7 +60,7 @@ const bots = () => state?.snapshot.bots ?? []
 const plazaOf = (id: string) => state?.saved.assignment[id] ?? state?.saved.plazas[0]?.id
 const plazaBots = (pid: string) => bots().filter(b => plazaOf(b.id) === pid)
 const names = () => Object.fromEntries(bots().map(b => [b.id, displayName(state!.saved, b)]))
-const wornOf = (id: string): ItemId[] => state?.saved.prefs[id]?.worn ?? []
+const wornOf = (id: string): ItemId[] => inSeason(state?.saved.prefs[id]?.worn ?? [], env.season)
 const wornAll = () => Object.fromEntries(bots().map(b => [b.id, wornOf(b.id)]))
 const colorOf = (id: string) => state?.saved.prefs[id]?.color ?? colorFor(id)
 const colorsAll = () => Object.fromEntries(bots().map(b => [b.id, colorOf(b.id)]))
@@ -129,7 +132,7 @@ function get(): void {
 }
 
 // ---------- canvas ----------
-let env: Env = { light: 'day', season: 'summer' }, envAt = -Infinity
+let env: Env = { light: lightAt(new Date()), season: seasonAt(new Date()) }, envAt = -Infinity
 const groundCanvas = document.createElement('canvas')
 let groundKey = ''
 /** The static park, drawn once per size, light and season. */
@@ -289,7 +292,7 @@ function renderCard(): void {
     edit({ op: 'seen', botId: bot.id, at: bot.last!.at })
   }
   const s = state, nameOf = names(), name = nameOf[bot.id], color = colorOf(bot.id)
-  const prefs = s.saved.prefs[bot.id], worn = prefs?.worn ?? []
+  const prefs = s.saved.prefs[bot.id], worn = wornOf(bot.id)
   const cousin = worldFor(active).cousins.find(c => c.botId === bot.id)
   const shown: BotState = cousin?.activity === 'chatting' ? 'chatting' : bot.state
   const [label, bg] = BADGE[shown]
@@ -307,6 +310,7 @@ function renderCard(): void {
     <div class="sw">${PALETTE.map(c => `<button data-color="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" data-color-pick value="${color}" title="Pick any colour">${prefs?.color ? `<button class="link" data-color="" title="Back to ${colorFor(bot.id)}">reset</button>` : ''}</div>
     <h4>Wardrobe · ${esc(name)}</h4>
     <div class="items">${ITEMS.map(([id, title, how]) => {
+      if (DEFAULT_ITEMS.includes(id) && SEASON_ITEM[env.season] !== id) return `<div class="it lock" tabindex="0" data-tip="${how}" aria-label="${title}, ${how.toLowerCase()}."><i data-item="${id}"></i>${title}<span>later</span></div>`
       if (owns(prefs, id)) return `<button class="it${worn.includes(id) ? ' wear' : ''}" data-wear="${id}" title="${title}: ${how}. Click to ${worn.includes(id) ? 'take off' : 'wear'}."><i data-item="${id}"></i>${title}<span class="muted">${worn.includes(id) ? 'wearing' : DEFAULT_ITEMS.includes(id) ? 'free' : 'earned'}</span></button>`
       const p = s.progress[bot.id]?.[id] ?? { have: 0, need: 1 }, have = Math.min(p.have, p.need)
       return `<div class="it lock" tabindex="0" data-tip="${how}" aria-label="${title}, locked. ${how}. ${have} of ${p.need}."><i data-item="${id}"></i>${title}<span>${have}/${p.need}</span><div class="bar"><i style="width:${Math.round(100 * have / p.need)}%"></i></div></div>`
