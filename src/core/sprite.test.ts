@@ -33,3 +33,10 @@ test('crown and wizard sit on the head; the bow tie only changes the chest', () 
   const a = buildSprite('#ff8a3d', [], 'stand'), b = buildSprite('#ff8a3d', ['bowtie'], 'stand')
   assert.deepEqual(a.map((r, i) => r.join() !== b[i].join() ? i : -1).filter(i => i >= 0), [9, 10, 11])
 })
+test('the early bird perches over a hat; the gold coin only changes the chest', () => {
+  const hat = buildSprite('#ff8a3d', ['tophat'], 'stand'), both = buildSprite('#ff8a3d', ['tophat', 'earlybird'], 'stand')
+  assert.equal(both[1][9], '#4aa3ff')
+  assert.equal(hat[1][3], both[1][3]) // the hat is still there
+  const a = buildSprite('#ff8a3d', [], 'stand'), b = buildSprite('#ff8a3d', ['coin'], 'stand')
+  assert.deepEqual(a.map((r, i) => r.join() !== b[i].join() ? i : -1).filter(i => i >= 0), [9, 10, 11])
+})

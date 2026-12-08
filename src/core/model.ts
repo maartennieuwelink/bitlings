@@ -1,7 +1,7 @@
 export type BotState = 'idle' | 'working' | 'needs-you' | 'chatting' | 'paused'
-export type ItemId = 'tophat' | 'glasses' | 'beanie' | 'headphones' | 'santa' | 'crown' | 'wizard' | 'nightcap' | 'bowtie' | 'partyhat'
-export type Slot = 'head' | 'face' | 'ears' | 'neck'
-export const ITEM_SLOT: Record<ItemId, Slot> = { tophat: 'head', beanie: 'head', glasses: 'face', headphones: 'ears', santa: 'head', crown: 'head', wizard: 'head', nightcap: 'head', bowtie: 'neck', partyhat: 'head' }
+export type ItemId = 'tophat' | 'glasses' | 'beanie' | 'headphones' | 'santa' | 'crown' | 'wizard' | 'nightcap' | 'bowtie' | 'partyhat' | 'umbrella' | 'earlybird' | 'coin'
+export type Slot = 'head' | 'face' | 'ears' | 'neck' | 'shoulder'
+export const ITEM_SLOT: Record<ItemId, Slot> = { tophat: 'head', beanie: 'head', glasses: 'face', headphones: 'ears', santa: 'head', crown: 'head', wizard: 'head', nightcap: 'head', bowtie: 'neck', partyhat: 'head', umbrella: 'head', earlybird: 'shoulder', coin: 'neck' }
 /** Wardrobe items every bot has from the start, no achievement needed. */
 export const DEFAULT_ITEMS: ItemId[] = ['santa']
 

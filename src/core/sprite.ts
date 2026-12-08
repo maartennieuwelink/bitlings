@@ -22,8 +22,11 @@ const TOP: Record<ItemId, string[]> = {
   wizard: ['.....AA.....', '....AAWA....', '.AAAAAAAAAA.'],
   nightcap: ['.WAAAA......', '...AAAAAA...', '..AAAAAAAA..'],
   bowtie: [...Array(9).fill('............'), '...A....A...', '...AAKKAA...', '...A....A...'], // on the chest, rows 9-11
+  umbrella: ['...AAAAAA...', '.AAAAAAAAAA.', '.A...K....A.'],
+  earlybird: ['.........AKY', '........AAA.', '.........K..'], // perched on the right, over any hat
+  coin: [...Array(9).fill('............'), '....K..K....', '.....AA.....', '.....AA.....'],
 }
-const ACCENT: Record<ItemId, string> = { tophat: '#222', glasses: '#111', beanie: '#ffd23f', headphones: '#444', santa: '#d62828', crown: '#ffc107', wizard: '#5a3fc0', nightcap: '#4aa3ff', bowtie: '#e63946', partyhat: '#ff5f8f' }
+const ACCENT: Record<ItemId, string> = { tophat: '#222', glasses: '#111', beanie: '#ffd23f', headphones: '#444', santa: '#d62828', crown: '#ffc107', wizard: '#5a3fc0', nightcap: '#4aa3ff', bowtie: '#e63946', partyhat: '#ff5f8f', umbrella: '#2fc4b2', earlybird: '#4aa3ff', coin: '#ffc107' }
 const INK: Record<string, string> = { W: '#fff', K: '#111', R: '#e63946', Y: '#ffd23f' }
 const EMPTY = '............'
 const LEGS = [['..KK....KK..', '..KK....KK..'], ['..KK....KK..', '.KK......KK.'], ['...KK..KK...', '...KK..KK...']]
@@ -31,7 +34,7 @@ const LEGS = [['..KK....KK..', '..KK....KK..'], ['..KK....KK..', '.KK......KK.']
 /** step: 0 standing, 1 or 2 the two walking leg frames. blink closes the eyes for a frame. */
 export function buildSprite(color: string, worn: ItemId[], pose: Pose, step: 0 | 1 | 2 = 0, blink = false): (string | null)[][] {
   // Head-slot items (and headphones) share rows 0-2; later overlay earlier, headphones first. The bow tie sits on the chest.
-  const heads = (['headphones', 'tophat', 'beanie', 'santa', 'partyhat', 'crown', 'wizard', 'nightcap', 'bowtie'] as ItemId[]).filter(i => worn.includes(i))
+  const heads = (['headphones', 'tophat', 'beanie', 'santa', 'partyhat', 'crown', 'wizard', 'nightcap', 'umbrella', 'bowtie', 'coin', 'earlybird'] as ItemId[]).filter(i => worn.includes(i))
   const eyes = pose === 'sleep' || blink ? '.CCKKWWKKCC.' : worn.includes('glasses') ? '.CKKKWWKKKC.' : '.CCWKWWKWCC.'
   const rows = [EMPTY, EMPTY, EMPTY, '...CCCCCC...', '..CCCCCCCC..', '.CCWWWWWWCC.', eyes, '.CCWWWWWWCC.',
     pose === 'worried' ? '.CCWKWWKWCC.' : '.CCWWKKWWCC.', '.CCCCCCCCCC.', '.CCCCCCCCCC.', '.CCCCCCCCCC.', '..CCCCCCCC..', ...LEGS[step]]

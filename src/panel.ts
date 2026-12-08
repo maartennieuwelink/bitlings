@@ -18,7 +18,10 @@ const ITEMS: [ItemId, string, string][] = [
   ['beanie', 'Beanie', '7 days in a row with runs and no failures'],
   ['headphones', 'Phones', 'Chat with 3 different bots'],
   ['nightcap', 'Nightcap', 'Run a task between midnight and 5 am'],
+  ['earlybird', 'Early bird', 'Run a task between 5 and 7 am'],
+  ['umbrella', 'Umbrella', 'Finish a run within an hour of a failed one'],
   ['bowtie', 'Bow tie', 'Chat with other bots 25 times'],
+  ['coin', 'Gold coin', '7 days in a row with runs costing under $1 a day'],
   ['wizard', 'Wizard', '30 days in a row with runs and no failures'],
   ['crown', 'Crown', 'Finish 100 runs'],
 ]

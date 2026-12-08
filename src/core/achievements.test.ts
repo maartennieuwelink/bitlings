@@ -73,3 +73,23 @@ test('party hat: the first finished run earns it', () => {
   assert.ok(!evaluate('a', [run('f', 'failed')], [], 'UTC').earned.includes('partyhat'))
   assert.ok(evaluate('a', many(1), [], 'UTC').earned.includes('partyhat'))
 })
+
+test('umbrella: a run finished within an hour after a failed one', () => {
+  const H = 3_600_000
+  assert.ok(!evaluate('a', [run('f', 'failed'), run('ok', 'finished', T0 + 2 * H)], [], 'UTC').earned.includes('umbrella'))
+  assert.ok(!evaluate('a', [run('ok', 'finished', T0 - 1000), run('f', 'failed')], [], 'UTC').earned.includes('umbrella')) // before it, not after
+  assert.ok(evaluate('a', [run('f', 'failed'), run('ok', 'finished', T0 + H)], [], 'UTC').earned.includes('umbrella'))
+})
+test('early bird: a finished run started between 5 and 7 in the given time zone', () => {
+  assert.ok(evaluate('a', [run('x', 'finished', Date.UTC(2026, 0, 1, 6, 59))], [], 'UTC').earned.includes('earlybird'))
+  assert.ok(!evaluate('a', [run('x', 'finished', Date.UTC(2026, 0, 1, 7))], [], 'UTC').earned.includes('earlybird'))
+  assert.ok(!evaluate('a', [run('x', 'finished', Date.UTC(2026, 0, 1, 4, 59))], [], 'UTC').earned.includes('earlybird'))
+  assert.ok(evaluate('a', [run('x', 'finished', Date.UTC(2026, 0, 1, 5))], [], 'Europe/Amsterdam').earned.includes('earlybird')) // 6:00 there
+})
+test('gold coin: 7 clean days in a row, each priced and under $1', () => {
+  const priced = (cost: number | undefined, skip?: number) => days(7).map((r, i) => ({ ...r, ...(cost === undefined || i === skip ? {} : { costUsd: cost }) }))
+  assert.ok(evaluate('a', priced(0.3), [], 'UTC').earned.includes('coin'))
+  assert.equal(evaluate('a', priced(1.2), [], 'UTC').progress.coin.have, 0)
+  assert.equal(evaluate('a', priced(0.3, 3), [], 'UTC').progress.coin.have, 3) // day 4 has an unpriced run
+  assert.equal(evaluate('a', [...priced(0.3), run('x', 'finished', T0 + 2 * DAY + 1)].map(r => r.id === 'x' ? { ...r, costUsd: 0.8 } : r), [], 'UTC').progress.coin.have, 4) // day 3 costs 1.1
+})
