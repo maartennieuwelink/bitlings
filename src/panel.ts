@@ -193,6 +193,7 @@ function resize(): void {
     }
     setScene(w, layoutScene(width, height))
   }
+  fitWardrobe() // the column count follows the width
   draw(0)
 }
 new ResizeObserver(resize).observe(canvas)
@@ -319,11 +320,13 @@ function renderCard(): void {
     <h4>Colour</h4>
     <div class="sw">${PALETTE.map(c => `<button data-color="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" data-color-pick value="${color}" title="Pick any colour">${prefs?.color ? `<button class="link" data-color="" title="Back to ${colorFor(bot.id)}">reset</button>` : ''}</div>
     <h4>Wardrobe · ${esc(name)}</h4>
-    <div class="items">${ITEMS.filter(([id]) => !DEFAULT_ITEMS.includes(id) || SEASON_ITEM[env.season] === id).map(([id, title, how]) => { // other seasons' free items wait
+    <div class="items">${ITEMS.filter(([id]) => !DEFAULT_ITEMS.includes(id) || SEASON_ITEM[env.season] === id) // other seasons' free items wait
+      .map(it => [it, owns(prefs, it[0]) ? 2 : Math.min(1, (s.progress[bot.id]?.[it[0]]?.have ?? 0) / (s.progress[bot.id]?.[it[0]]?.need ?? 1))] as const)
+      .sort((a, b) => b[1] - a[1]).map(([[id, title, how]]) => { // owned first, then the nearest to earning
       if (owns(prefs, id)) return `<button class="it${worn.includes(id) ? ' wear' : ''}" data-wear="${id}" title="${title}: ${how}. Click to ${worn.includes(id) ? 'take off' : 'wear'}."><i data-item="${id}"></i>${title}<span class="muted">${worn.includes(id) ? 'wearing' : DEFAULT_ITEMS.includes(id) ? 'free' : 'earned'}</span></button>`
       const p = s.progress[bot.id]?.[id] ?? { have: 0, need: 1 }, have = Math.min(p.have, p.need)
       return `<div class="it lock" tabindex="0" data-tip="${how}" aria-label="${title}, locked. ${how}. ${have} of ${p.need}."><i data-item="${id}"></i>${title}<span>${have}/${p.need}</span><div class="bar"><i style="width:${Math.round(100 * have / p.need)}%"></i></div></div>`
-    }).join('')}</div>
+    }).join('')}<button class="it more" data-act="more"></button></div>
     <h4>Today</h4>
     <div class="muted" title="Runs started today; cost is Orca's estimate">${todayLine(bot)}</div>
     <h4>Recent work</h4>
@@ -334,10 +337,24 @@ function renderCard(): void {
   const dur = card.querySelector('#dur')
   if (dur) dur.textContent = bot.stateSince && shown === bot.state ? ago(bot.stateSince) : '' // the heartbeat only changes this
   if (!built) return
+  fitWardrobe()
   $('big').append(spriteCanvas(color, worn, bot.state === 'paused' ? 'sleep' : bot.state === 'needs-you' ? 'worried' : 'stand', 4))
   card.querySelectorAll<HTMLElement>('i[data-item]').forEach(el => el.replaceWith(spriteCanvas(color, [el.dataset.item as ItemId], 'stand', 2, 12)))
   const input = card.querySelector<HTMLInputElement>('input[data-rename]')
   if (input) { input.focus(); input.select() }
+}
+
+/** The wardrobe shows two rows; the last tile says how many more there are and opens them. */
+let wardrobeAll = false
+function fitWardrobe(): void {
+  const items = $('card').querySelector<HTMLElement>('.items')
+  if (!items) return
+  const tiles = Array.from(items.querySelectorAll<HTMLElement>('.it:not(.more)')), more = items.querySelector<HTMLElement>('.more')!
+  const room = 2 * getComputedStyle(items).gridTemplateColumns.split(' ').length
+  const shown = wardrobeAll || tiles.length <= room ? tiles.length : room - 1
+  tiles.forEach((t, i) => { t.hidden = i >= shown })
+  more.hidden = tiles.length <= room
+  more.textContent = wardrobeAll ? 'show less' : `+${tiles.length - shown} more`
 }
 
 // A hint over a tile near the card's edge would be cut off: align it to that edge instead (the column count varies).
@@ -380,6 +397,7 @@ $('card').addEventListener('click', e => {
   if (!open) return
   if (swatch) edit({ op: 'color', botId: open, color: swatch.dataset.color || null })
   else if (wear) edit({ op: 'toggleWear', botId: open, item: wear.dataset.wear as ItemId })
+  else if (act === 'more') { wardrobeAll = !wardrobeAll; fitWardrobe() }
   else if (act === 'close') { open = null; chatError = ''; saveUi(); renderUI() }
   else if (act === 'rename') { tabEdit = `name:${open}`; renderCard() }
   else if (act === 'chat' || chat) {
