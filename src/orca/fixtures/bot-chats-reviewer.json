@@ -1,0 +1,46 @@
+{
+  "bot": "Reviewer",
+  "chats": [
+    {
+      "id": "3f82ca27-955a-4c6f-a25f-17aec64b7ec2",
+      "title": "Reviewer (live) run 7",
+      "lastActivityAt": 1796659908188,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": false,
+      "self": false,
+      "closed": false
+    },
+    {
+      "id": "5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf",
+      "title": "Reviewer (live) run 6",
+      "lastActivityAt": 1796652179509,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": false,
+      "self": false,
+      "closed": false
+    },
+    {
+      "id": "9c4317a7-ae7e-4771-83e2-5ec08efda87e",
+      "title": "Home",
+      "lastActivityAt": 1796650456464,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": true,
+      "self": false,
+      "closed": false
+    },
+    {
+      "id": "6c8f3630-7125-413b-89f4-91410d975832",
+      "title": "Tweak review settings",
+      "lastActivityAt": 1796634240525,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": false,
+      "self": false,
+      "closed": true,
+      "reason": "ended"
+    }
+  ]
+}

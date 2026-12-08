@@ -1,0 +1,25 @@
+{
+  "bot": "Socials",
+  "chats": [
+    {
+      "id": "765e0d2d-5cf1-432d-8a10-fd5554c08843",
+      "title": "Daily outreach run 79",
+      "lastActivityAt": null,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": false,
+      "self": false,
+      "closed": false
+    },
+    {
+      "id": "caedc35c-5646-4d2a-b3c9-542bacf2d862",
+      "title": "Home",
+      "lastActivityAt": null,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": true,
+      "self": false,
+      "closed": false
+    }
+  ]
+}

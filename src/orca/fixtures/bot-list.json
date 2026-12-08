@@ -1,0 +1,45 @@
+{
+  "bots": [
+    {
+      "id": "e1afadad-16aa-4f53-b1aa-1c6017c90036",
+      "name": "Socials",
+      "agent": "claude",
+      "paused": false,
+      "linked": [
+        "GitHub"
+      ],
+      "specialty": "(redacted)",
+      "chats": {
+        "count": 3,
+        "home": true
+      }
+    },
+    {
+      "id": "f032ebe1-679d-4203-aa26-16d7c5750c96",
+      "name": "Content",
+      "agent": "claude",
+      "paused": false,
+      "linked": [],
+      "specialty": "(redacted)",
+      "chats": {
+        "count": 3,
+        "home": true
+      }
+    },
+    {
+      "id": "e7315865-6af7-47a3-b64b-df5b963de3c2",
+      "name": "Reviewer",
+      "agent": "claude",
+      "paused": false,
+      "linked": [
+        "GitHub"
+      ],
+      "specialty": "(redacted)",
+      "chats": {
+        "count": 3,
+        "home": true
+      }
+    }
+  ],
+  "unreachable": []
+}

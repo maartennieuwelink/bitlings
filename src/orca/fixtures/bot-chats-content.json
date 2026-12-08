@@ -1,0 +1,25 @@
+{
+  "bot": "Content",
+  "chats": [
+    {
+      "id": "67e44948-ebd2-4574-b04e-1def81d1f89e",
+      "title": "Weekly content plan run 1",
+      "lastActivityAt": null,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": false,
+      "self": false,
+      "closed": false
+    },
+    {
+      "id": "3330490c-cf0a-4ffe-b210-9fd68638920a",
+      "title": "Home",
+      "lastActivityAt": null,
+      "lastAsked": "(redacted)",
+      "lastSaid": "(redacted)",
+      "home": true,
+      "self": false,
+      "closed": false
+    }
+  ]
+}

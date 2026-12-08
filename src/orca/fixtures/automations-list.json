@@ -1,0 +1,36 @@
+{
+  "automations": [
+    {
+      "id": "023ec9c3-9a5e-4e82-8492-9dfb089cda74",
+      "name": "(redacted)",
+      "workspaceId": "folder:d1a2372d-0b08-43a0-af58-f240f018cd06",
+      "bot": {
+        "botId": "f032ebe1-679d-4203-aa26-16d7c5750c96"
+      }
+    },
+    {
+      "id": "37280c6f-500b-4b64-94e2-077141634b4a",
+      "name": "(redacted)",
+      "workspaceId": "folder:f09f885a-e5b0-4205-8e22-64e34b4b8b3c",
+      "bot": {
+        "botId": "e1afadad-16aa-4f53-b1aa-1c6017c90036"
+      }
+    },
+    {
+      "id": "6e464a84-a482-4469-862d-d7e30cfafe38",
+      "name": "(redacted)",
+      "workspaceId": "folder:7e827ad5-4fcc-485d-b718-8761950cf103",
+      "bot": {
+        "botId": "e7315865-6af7-47a3-b64b-df5b963de3c2"
+      }
+    },
+    {
+      "id": "8a9ca6fb-7319-4159-a916-a8543c2093c4",
+      "name": "(redacted)",
+      "workspaceId": "folder:d1a2372d-0b08-43a0-af58-f240f018cd06",
+      "bot": {
+        "botId": "f032ebe1-679d-4203-aa26-16d7c5750c96"
+      }
+    }
+  ]
+}

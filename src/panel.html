@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#1b1b26;color:#eee;font:11px ui-monospace,monospace;min-width:260px;display:flex;flex-direction:column}
+button,input,select{font:inherit}
+.top{display:flex;justify-content:space-between;color:#ddd;font-weight:700;font-size:12px;padding:8px 10px;border-bottom:1px solid #333}
+.tabs{display:flex}
+.tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;padding:6px 4px;font-weight:700;color:#aaa;background:#23232f;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab.on{color:#fff;background:#2b2d5c;border-bottom-color:#ffd23f}
+.tab.alert{color:#ff6b6b;animation:blink 1s steps(1) infinite}
+.tab .x{flex:none;color:#888;padding:0 3px}
+.tab .x:hover{color:#fff}
+.tab.add{flex:0 0 28px}
+.tab input{width:100%;min-width:0;background:#1b1b26;color:#fff;border:1px solid #ffd23f;padding:1px 3px}
+@keyframes blink{50%{opacity:.35}}
+.field{position:relative;flex:1 1 auto;min-height:260px}
+#c{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated;cursor:pointer}
+.field.dim #c{filter:brightness(.6)}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;text-shadow:1px 1px 0 #000;pointer-events:none}
+.empty[title]:not([title=""]){pointer-events:auto;cursor:help} /* the error tooltip; there are no cousins to click */
+.card{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;z-index:2;background:#2b2d5c;border-top:3px solid #ffd23f;padding:10px 12px;box-shadow:0 -4px 0 rgba(0,0,0,.35)}
+.close{position:absolute;top:6px;right:8px;background:none;border:0;color:#aab;font-size:14px;cursor:pointer;padding:2px 4px}
+.close:hover{color:#fff}
+.row{display:flex;gap:10px;align-items:center;padding-right:18px}
+.nm{font-size:15px;font-weight:700;color:#fff;word-break:break-word}
+.link{background:none;border:0;padding:0;color:#ffd23f;font-size:10px;cursor:pointer;margin-left:6px}
+.badge{display:inline-block;color:#111;font-weight:700;padding:1px 5px;font-size:10px}
+.muted{color:#aab}
+.card input[type=text]{width:100%;background:#1b1b26;color:#fff;border:1px solid #ffd23f;padding:2px 4px;font-size:13px}
+h4{margin:10px 0 4px;font-size:10px;letter-spacing:1px;color:#aab;text-transform:uppercase}
+.items{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.sw{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.sw button[data-color]:not(.link){width:18px;height:18px;border:2px solid #1b1b26;padding:0;cursor:pointer}
+.sw button.on{outline:2px solid #fff;outline-offset:1px}
+.sw input[type=color]{width:22px;height:22px;border:0;padding:0;background:none;cursor:pointer}
+.it{background:#1b1b26;border:2px solid #444;min-height:52px;padding:3px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;color:#ccc}
+button.it{cursor:pointer}
+.it.wear{border-color:#ffd23f;color:#fff}
+.it.lock{opacity:.45}
+.bar{height:4px;background:#444;width:80%}
+.bar i{display:block;height:100%;background:#ffd23f}
+.log div{padding:2px 0;border-bottom:1px dashed #3a3c6c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ok{color:#7ddc6f}.bad{color:#ff6b6b}
+.btn{display:block;width:100%;margin-top:10px;background:#ffd23f;color:#111;border:0;font-weight:700;padding:6px;box-shadow:3px 3px 0 #000;cursor:pointer}
+.move{margin-top:10px;display:flex;gap:6px;align-items:center}
+.move select{flex:1;min-width:0;background:#1b1b26;color:#eee;border:1px solid #444}
+.err{color:#ff6b6b;margin-top:6px}
+.foot{color:#777;font-size:10px;padding:6px 10px}
+</style></head>
+<body>
+<div class="top"><span>BotPlaza</span><span id="count"></span></div>
+<div class="tabs" id="tabs"></div>
+<div class="field" id="field"><canvas id="c"></canvas><div class="empty" id="empty" hidden></div></div>
+<div class="card" id="card" hidden></div>
+<div class="foot" id="foot" hidden>Some Orca data couldn't be read</div>
+<script type="module" src="./panel.ts"></script>
+</body>
+</html>

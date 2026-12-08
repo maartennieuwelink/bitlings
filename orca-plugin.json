@@ -1,0 +1,40 @@
+{
+  "manifestVersion": 2,
+  "id": "botplaza",
+  "name": "BotPlaza",
+  "version": "0.1.0",
+  "description": "Your Orca bots as pixel-art cousins on a plaza, earning accessories as they work.",
+  "engines": {
+    "orca": ">=1.4.290"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "panels": [
+      {
+        "id": "botplaza",
+        "title": "BotPlaza",
+        "icon": "blocks",
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    }
+  ]
+}

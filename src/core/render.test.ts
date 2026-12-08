@@ -1,0 +1,75 @@
+import { assert, test } from 'orca/testing'
+import { createWorld, type World } from './sim'
+import { drawWorld, hitTest, shade, FIELD, type Env } from './render'
+import { layoutScene } from './scene'
+
+const W = 300, H = 260
+
+// Records fillRect calls; every other canvas method is a no-op.
+function stubCtx() {
+  const rects: [number, number, number, number][] = [], styles: string[] = []
+  const ctx: any = new Proxy({ rects, styles, fillStyle: '', imageSmoothingEnabled: true, measureText: (s: string) => ({ width: s.length * 5.4 }) }, {
+    get: (t: any, k) => k in t ? t[k] : k === 'fillRect' ? (x: number, y: number, w: number, h: number) => { rects.push([x, y, w, h]); styles.push(t.fillStyle) } : () => {},
+    set: (t: any, k, v) => { t[k] = v; return true },
+  })
+  return ctx
+}
+
+function worldAt(pos: [string, number, number][], park = false): World {
+  const w = createWorld(W, H, pos.map(p => p[0]), 1, park ? layoutScene(W, H) : null)
+  w.cousins.forEach((c, i) => { c.x = c.targetX = pos[i][1]; c.y = c.targetY = pos[i][2] })
+  return w
+}
+
+test('hitTest finds the cousin under the point and null on grass', () => {
+  const w = worldAt([['a', 60, 120], ['b', 200, 200]])
+  assert.equal(hitTest(w, 60, 100, 3), 'a') // body, above the feet
+  assert.equal(hitTest(w, 205, 160, 3), 'b')
+  assert.equal(hitTest(w, 130, 40, 3), null)
+  assert.equal(hitTest(w, 60, 130, 3), null) // below the feet
+})
+
+const ENVS: Env[] = [{ light: 'day', season: 'summer' }, { light: 'day', season: 'spring' }, { light: 'evening', season: 'autumn' }, { light: 'night', season: 'winter' }, { light: 'evening', season: 'summer' }]
+for (const [park, env] of [[false, ENVS[0]], ...ENVS.map(e => [true, e])] as [boolean, Env][]) test(`drawWorld paints only inside the canvas (${park ? 'park' : 'plain'}, ${env.light}/${env.season})`, () => {
+  // Cousins at the sim's extremes, with every bubble kind, a long name and all accessories.
+  const w = worldAt([['a', 18, 63], ['b', W - 18, 63], ['c', 18, H - 18], ['d', W - 18, H - 18], ['e', 150, 63]], park)
+  w.cousins[0].bubble = { kind: 'alert' }; w.cousins[0].activity = 'needs-you'
+  w.cousins[1].bubble = { kind: 'chat', withBotId: 'zz', remote: true }; w.cousins[1].activity = 'chatting'
+  w.cousins[2].bubble = { kind: 'sleep' }; w.cousins[2].activity = 'paused'
+  w.cousins[3].bubble = { kind: 'typing' }; w.cousins[3].activity = 'working'
+  w.cousins[4].bubble = { kind: 'chat', withBotId: 'a' }
+  const names = { a: 'A very long bot name indeed', b: 'B', c: 'C', d: 'Dddddddddddddddd', e: 'E' }
+  const worn = { a: ['tophat', 'glasses'], b: ['headphones'], c: ['beanie'], d: ['santa'] } as any
+  w.cousins[4].moving = true
+  const all = new Set(['a', 'b', 'c', 'd', 'e']), fx = { cheer: all, heart: all, cloud: all }
+  w.pigeons.forEach((p, i) => { p.mode = i ? 'fly' : 'land'; p.x = i % 2 ? -5 : W + 5; p.y = i * 3 })
+  for (let t = 0; t < 4000; t += 97) {
+    const ctx = stubCtx()
+    drawWorld(ctx, w, names, worn, { a: '#ff8a3d' }, t, 3, env, undefined, fx)
+    assert.equal(ctx.imageSmoothingEnabled, false)
+    assert.ok(ctx.rects.length > 100)
+    for (const [x, y, rw, rh] of ctx.rects) assert.ok(x >= 0 && y >= 0 && x + rw <= W && y + rh <= H, `rect ${[x, y, rw, rh]} at t=${t}`)
+  }
+})
+
+test('shade: day is unchanged; at night scenery gets darker than cousins', () => {
+  const day: Env = { light: 'day', season: 'summer' }, night: Env = { light: 'night', season: 'summer' }
+  assert.equal(shade('#ffffff', day, 'scenery'), '#ffffff')
+  const sum = (h: string) => [1, 3, 5].reduce((a, i) => a + parseInt(h.slice(i, i + 2), 16), 0)
+  const sc = shade('#ffffff', night, 'scenery'), co = shade('#ffffff', night, 'cousin')
+  assert.match(sc, /^#[0-9a-f]{6}$/); assert.ok(sum(sc) < sum(co)); assert.ok(sum(co) < 765)
+  assert.equal(shade('#fff', night, 'cousin'), co)
+})
+test('bubbles stay unshaded at night', () => {
+  const night: Env = { light: 'night', season: 'summer' }
+  const w = worldAt([['a', 60, 120]], true)
+  let ctx = stubCtx(); drawWorld(ctx, w, { a: 'A' }, {}, { a: '#ff8a3d' }, 0, 3, night)
+  assert.ok(!ctx.styles.includes('#fff'))
+  w.cousins[0].bubble = { kind: 'typing' }; w.cousins[0].activity = 'working'
+  ctx = stubCtx(); drawWorld(ctx, w, { a: 'A' }, {}, { a: '#ff8a3d' }, 0, 3, night)
+  assert.ok(ctx.styles.includes('#fff'))
+})
+test('a scene-less world still paints plain FIELD first', () => {
+  const ctx = stubCtx(); drawWorld(ctx, worldAt([['a', 60, 120]]), { a: 'A' }, {}, {}, 0, 3)
+  assert.equal(ctx.styles[0], FIELD); assert.deepEqual(ctx.rects[0], [0, 0, W, H])
+})

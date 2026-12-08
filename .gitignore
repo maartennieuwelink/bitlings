@@ -1,0 +1,7 @@
+.superpowers/
+/spike/
+node_modules/
+.orca/
+.DS_Store
+# Private working notes (design specs, plans, spike findings): kept locally, not published.
+docs/superpowers/

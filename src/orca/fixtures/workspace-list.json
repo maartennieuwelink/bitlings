@@ -1,0 +1,45 @@
+{
+  "workspaces": [
+    {
+      "id": "folder:7e827ad5-4fcc-485d-b718-8761950cf103",
+      "kind": "folder",
+      "name": "Reviewer",
+      "project": null,
+      "projectId": null,
+      "path": "/redacted/reviewer",
+      "branch": null,
+      "hostId": null
+    },
+    {
+      "id": "folder:f09f885a-e5b0-4205-8e22-64e34b4b8b3c",
+      "kind": "folder",
+      "name": "Socials",
+      "project": null,
+      "projectId": null,
+      "path": "/redacted/socials",
+      "branch": null,
+      "hostId": null
+    },
+    {
+      "id": "folder:d1a2372d-0b08-43a0-af58-f240f018cd06",
+      "kind": "folder",
+      "name": "Content",
+      "project": null,
+      "projectId": null,
+      "path": "/redacted/content",
+      "branch": null,
+      "hostId": null
+    },
+    {
+      "id": "folder:dad24586-0000-0000-0000-000000000000",
+      "kind": "folder",
+      "name": "botplaza-spike-scratch",
+      "project": null,
+      "projectId": null,
+      "path": "/redacted/botplaza-spike-scratch",
+      "branch": null,
+      "hostId": null
+    }
+  ],
+  "truncated": false
+}
