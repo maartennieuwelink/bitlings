@@ -31,7 +31,7 @@ button,input,select{font:inherit}
 .muted{color:#aab}
 .card input[type=text]{width:100%;background:#1b1b26;color:#fff;border:1px solid #ffd23f;padding:2px 4px;font-size:13px}
 h4{margin:10px 0 4px;font-size:10px;letter-spacing:1px;color:#aab;text-transform:uppercase}
-.items{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px}
 .sw{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .sw button[data-color]:not(.link){width:18px;height:18px;border:2px solid #1b1b26;padding:0;cursor:pointer}
 .sw button.on{outline:2px solid #fff;outline-offset:1px}
@@ -43,8 +43,8 @@ button.it{cursor:pointer}
 .it.lock>*{opacity:.45}
 /* Orca's panel shows no native title tooltips, so locked items draw their own. */
 .it.lock:hover::after,.it.lock:focus::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:150px;padding:4px 6px;background:#111;color:#fff;border:2px solid #ffd23f;font-size:10px;line-height:1.3;text-align:center;z-index:5;pointer-events:none}
-.items>.it.lock:nth-child(5n+1)::after{left:0;transform:none}
-.items>.it.lock:nth-child(5n)::after{left:auto;right:0;transform:none}
+.it.lock.tl::after{left:0;transform:none}
+.it.lock.tr::after{left:auto;right:0;transform:none}
 .bar{height:4px;background:#444;width:80%}
 .bar i{display:block;height:100%;background:#ffd23f}
 .log div{padding:2px 0;border-bottom:1px dashed #3a3c6c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

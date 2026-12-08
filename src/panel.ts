@@ -340,6 +340,15 @@ function renderCard(): void {
   if (input) { input.focus(); input.select() }
 }
 
+// A hint over a tile near the card's edge would be cut off: align it to that edge instead (the column count varies).
+const alignTip = (e: Event) => {
+  const it = (e.target as HTMLElement).closest<HTMLElement>('.it.lock')
+  if (!it) return
+  const r = it.getBoundingClientRect(), c = $('card').getBoundingClientRect()
+  it.classList.toggle('tl', r.left - c.left < 75); it.classList.toggle('tr', c.right - r.right < 75)
+}
+for (const ev of ['mouseover', 'focusin']) $('card').addEventListener(ev, alignTip)
+
 // One delegated handler per region; inputs commit on Enter and cancel on Escape or blur.
 $('tabs').addEventListener('click', e => {
   const t = e.target as HTMLElement, rm = t.closest<HTMLElement>('[data-remove]'), tab = t.closest<HTMLElement>('[data-tab]')
