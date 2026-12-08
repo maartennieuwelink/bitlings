@@ -4,6 +4,11 @@
   "name": "Bitlings",
   "version": "0.1.0",
   "description": "Your Orca bots as Bitlings: pixel-art characters on a plaza, earning accessories as they work.",
+  "icon": "docs/icon.png",
+  "cover": {
+    "path": "docs/cover.png",
+    "alt": "Nine Bitlings gathered around a fountain in a pixel-art park, wearing hats, glasses and a crown, under the title Bitlings."
+  },
   "engines": {
     "orca": ">=1.4.290"
   },
