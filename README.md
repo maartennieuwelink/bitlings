@@ -18,10 +18,13 @@ Your bots do a lot of work you never see. Runs happen while you sleep, bots hand
 
 - A working bot pulls out its laptop. A bot that needs you hops up and down until you notice.
 - When two bots message each other, they meet at the fountain for a chat.
-- Finish a task and the bot jumps with a green ✓. If something fails, it gets a little rain cloud until you check in.
+- Finish a task and the bot jumps with a green ✓. If something fails, it gets a little rain cloud until you check in. Click the cloud to open the failed run.
+- When a run is skipped because there was nothing to do, the bot checks its clipboard. A bot about to start a scheduled run stretches first.
 - Bots with nothing to do nap on a bench, and the pigeons scatter whenever someone walks past.
 - The park follows your clock and calendar: lamps at night, blossom in spring, falling leaves in autumn, snow in winter.
 - Double-click a bot to pet it. It does nothing useful. Do it anyway.
+
+When a bot needs you, Orca's status bar says so even with the panel closed, and you get a desktop notification while the panel isn't open.
 
 <p align="center">
   <img src="docs/screenshots/chat-local-400.png" alt="Two bots chatting at the fountain" width="260">
@@ -31,7 +34,7 @@ Your bots do a lot of work you never see. Runs happen while you sleep, bots hand
 
 ## Dress them up
 
-Click a Bitling to open its card. You can rename it, give it a new colour, see what it did today and open its chat in Orca.
+Click a Bitling to open its card. You can rename it, give it a new colour, see what it did today and when it runs next, and open its chat in Orca. A failed run has a "see why" link to the chat it ran in, and a skipped run shows what its precheck said.
 
 The card also has a wardrobe. Items are earned by real work, so a crown means something: a bot with one has really finished a hundred runs. Hover over a locked item to see what it takes.
 
@@ -40,12 +43,17 @@ The card also has a wardrobe. Items are earned by real work, so a crown means so
 | Party hat | Finish the first run |
 | Glasses | Have a first chat with another bot |
 | Nightcap | Finish a run that started between midnight and 5 am |
+| Early bird | Finish a run that started between 5 and 7 am |
+| Umbrella | Finish a run within an hour of a failed one |
 | Top hat | Finish 10 runs |
 | Headphones | Chat with 3 different bots |
 | Beanie | 7 days in a row with runs and no failures |
 | Bow tie | Chat with other bots 25 times |
+| Gold coin | 7 days in a row with runs, no failures, and under $1 of estimated cost a day |
 | Wizard hat | 30 days in a row with runs and no failures |
 | Crown | Finish 100 runs |
+
+Each season also brings one free item for every bot: a Santa hat in winter, a flower crown in spring, sunglasses in summer and a scarf in autumn. It shows only in its own season and comes back by itself next year.
 
 ## Install
 
@@ -57,13 +65,14 @@ Orca shows you what Bitlings will be allowed to do and asks you to approve it. A
 
 ## Your bots stay yours
 
-Bitlings only watches. It never changes a bot's files, never sends a bot a message and never goes online. The one thing it does for you is open a bot's chat when you click the button on its card. Names, outfits and history stay in the plugin's own folder on your machine.
+Bitlings only watches. It never changes a bot's files, never sends a bot a message and never goes online. The one thing it does for you is open a bot's chat when you click its card's button, a "see why" link or a rain cloud. Names, outfits and history stay in the plugin's own folder on your machine.
 
 What it asks Orca for:
 
 - `storage:own` to remember runs, chats and earned items.
 - `workspace:read` to find the workspace each bot lives in.
 - `agent:read` to see whether a bot is working or waiting for you.
+- `notifications:show` to tell you when a bot starts waiting for you while the panel is closed.
 
 To see your bots, it runs a few read-only `orca` commands: `bot list`, `bot chats`, `orchestration inbox`, `automations runs` and `automations list`, plus `bot chats open` when you ask it to open a chat.
 
