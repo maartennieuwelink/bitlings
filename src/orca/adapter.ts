@@ -22,7 +22,7 @@ export function isAllowed(args: string[]): boolean {
 }
 
 /**
- * The CLI to run. The plugin host is the Orca app itself in Node mode, and on Windows its
+ * The CLI to run. The plugin host is the Orca app (on macOS, since Orca 1.4.301, its Orca Helper) in Node mode, and on Windows its
  * ORCA_CLI_COMMAND (or a bare `orca` found in its cwd) can be that app, which reads `bot` as a script path.
  * So: ORCA_CLI_COMMAND unless it is the app, else the CLI bundled with the app, else `orca` on PATH.
  */
@@ -32,8 +32,10 @@ export function cliPath(env = process.env, exe = process.execPath, platform = pr
   const set = env.ORCA_CLI_COMMAND
   if (set && !same(set, exe)) return set
   const { dirname, join } = win ? win32 : posix
+  // macOS: the host may be Orca.app's own binary or the Orca Helper.app inside it; the CLI is in the outer app.
+  const app = /^(.*?\.app)\/Contents\//.exec(exe)?.[1]
   const bundled = platform === 'darwin'
-    ? join(dirname(exe), '..', 'Resources', 'bin', 'orca')
+    ? join(app ?? join(dirname(exe), '..', '..'), 'Contents', 'Resources', 'bin', 'orca')
     : join(dirname(exe), 'resources', 'bin', win ? 'orca.exe' : 'orca')
   return exists(bundled) ? bundled : 'orca'
 }

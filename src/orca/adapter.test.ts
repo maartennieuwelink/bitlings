@@ -252,6 +252,13 @@ test('the CLI is ORCA_CLI_COMMAND unless that names the Orca app itself, then th
   assert.equal(cliPath({}, '/usr/bin/node', 'linux', () => false), 'orca')
 })
 
+test('on macOS the CLI is found from the Orca Helper the plugin host runs as, without ORCA_CLI_COMMAND or orca on PATH', () => {
+  // Orca 1.4.301 runs workers in the helper app inside Orca.app and no longer sets ORCA_CLI_COMMAND.
+  const helper = '/Applications/Orca.app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper'
+  const cli = '/Applications/Orca.app/Contents/Resources/bin/orca'
+  assert.equal(cliPath({}, helper, 'darwin', p => p === cli), cli)
+})
+
 test('a precheck that timed out or crashed is a failed run; exit 1 is a normal skip', () => {
   const pre = (r: object) => ({ status: 'skipped_precheck', precheckResult: { exitCode: 1, timedOut: false, error: null, ...r } })
   assert.equal(runOutcome(pre({})), 'skipped')
