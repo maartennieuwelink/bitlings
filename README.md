@@ -55,6 +55,12 @@ The card also has a wardrobe. Items are earned by real work, so a crown means so
 
 Each season also brings one free item for every bot: a Santa hat in winter, a flower crown in spring, sunglasses in summer and a scarf in autumn. It shows only in its own season and comes back by itself next year.
 
+## Walk together
+
+Click **Together** to share the plaza with someone on the same network. One of you clicks **Host a room** and reads out the code and address; the other types them in and clicks **Join**. Up to eight people can be in a room. Everyone gets a figure of their own: pick a name and colour, click the plaza and walk with the arrow keys or WASD. Press Enter to say something, and it shows above your figure for a few seconds. You all see the same plaza, with everyone's figures and the bots of the plaza each of you has open, standing where their owner sees them. When someone's panel is closed, their bots walk about on their own and their figure waits where it stood.
+
+Only your figure and what it says, and your bots' names, colours, outfits, status and where they stand, are shared, under ids that mean nothing outside the room. Runs, chats, costs and project names stay on your machine. The connection goes straight from computer to computer, encrypted with a key made from the code, and no one without the code can join. It works on one network (or a VPN between you), not across the internet. The first time you host, macOS may ask whether Orca may accept incoming connections.
+
 ## Install
 
 ```sh
@@ -65,7 +71,7 @@ Orca shows you what Bitlings will be allowed to do and asks you to approve it. A
 
 ## Your bots stay yours
 
-Bitlings only watches. It never changes a bot's files, never sends a bot a message and never goes online. The one thing it does for you is open a bot's chat when you click its card's button, a "see why" link or a rain cloud. Names, outfits and history stay in the plugin's own folder on your machine.
+Bitlings only watches. It never changes a bot's files, never sends a bot a message and never goes online. It only talks to the network when you host or join a room, and then only to the other computers in that room. The one thing it does for you is open a bot's chat when you click its card's button, a "see why" link or a rain cloud. Names, outfits and history stay in the plugin's own folder on your machine.
 
 What it asks Orca for:
 

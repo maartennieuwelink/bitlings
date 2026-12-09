@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { createWorld, setScene, step, MARGIN_PX, MEET_GAP_PX, MIN_CHAT_MS, type World } from './sim'
+import { createWorld, setScene, step, MARGIN_PX, MEET_GAP_PX, MIN_CHAT_MS, type Steer, type World } from './sim'
 import { blocked, layoutScene } from './scene'
 import type { Bot, BotState, Interaction } from './model'
 
@@ -166,4 +166,40 @@ test('a newer chat pair does not take the fountain from an earlier one', () => {
   const [, , a, b] = w.cousins
   const at = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.abs(p.x - q.x) <= 1 && Math.abs(p.y - q.y) <= 1
   assert.ok((at(a, sc.meet[0]) && at(b, sc.meet[1])) || (at(a, sc.meet[1]) && at(b, sc.meet[0])), `${a.x},${a.y} ${b.x},${b.y}`)
+})
+
+test('a steered cousin walks to its spot and stays there instead of strolling off', () => {
+  const w = createWorld(400, 300, ['g'], 3)
+  const c = w.cousins[0]
+  c.x = 100; c.y = 150; c.targetX = 100; c.targetY = 150
+  const steer = new Map<string, Steer>([['g', { x: 160, y: 150 }]])
+  for (let t = 0; t < 5000; t += 100) step(w, [bot('g')], [], 100, T0 + t, null, Infinity, steer)
+  assert.ok(Math.abs(c.x - 160) < 1 && Math.abs(c.y - 150) < 1, `at ${c.x},${c.y}`)
+  for (let t = 0; t < 20_000; t += 100) step(w, [bot('g')], [], 100, T0 + t, null, Infinity, steer)
+  assert.ok(Math.abs(c.x - 160) < 1, 'still there after 20 s')
+})
+
+test('a shared position far away is a jump; a steered working cousin keeps its bubble', () => {
+  const w = createWorld(400, 300, ['g'], 3)
+  const c = w.cousins[0]
+  c.x = 30; c.y = 100
+  step(w, [bot('g', 'working')], [], 16, T0, null, Infinity, new Map([['g', { x: 300, y: 250 }]]))
+  assert.deepEqual([c.x, c.y], [300, 250])
+  assert.equal(c.bubble?.kind, 'typing')
+})
+
+test('the player walks at its own speed and never into a prop; a shared spot in a prop or off the field ends up somewhere free', () => {
+  const sc = layoutScene(400, 300)
+  const w = createWorld(400, 300, ['me'], 3, sc)
+  const c = w.cousins[0]
+  c.x = 50; c.y = 250; c.targetX = 50; c.targetY = 250
+  step(w, [bot('me')], [], 50, T0, null, Infinity, new Map([['me', { x: 200, y: 250, speed: 60 }]]))
+  assert.ok(Math.abs(c.x - 53) < 0.01, `moved ${c.x - 50}px in 50 ms`)
+  const fountain = sc.props.find(p => p.kind === 'fountain')!.block!
+  step(w, [bot('me')], [], 16, T0, null, Infinity, new Map([['me', { x: fountain.x + 5, y: fountain.y + 5 }]])) // a peer's spot that is a prop here
+  assert.ok(!blocked(sc, c.targetX, c.targetY))
+  for (let t = 0; t < 3000; t += 50) step(w, [bot('me')], [], 50, T0, null, Infinity, new Map([['me', { x: c.x + 12, y: c.y, speed: 60 }]])) // holding a key into the fountain
+  assert.ok(!blocked(sc, c.x, c.y))
+  step(w, [bot('me')], [], 16, T0, null, Infinity, new Map([['me', { x: -500, y: 9999, speed: 60 }]]))
+  assert.ok(c.targetX >= MARGIN_PX && c.targetY <= 300 - MARGIN_PX)
 })

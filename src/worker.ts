@@ -4,6 +4,7 @@ import type { Interaction, ItemId, RunRecord, Snapshot } from './core/model'
 import { evaluate } from './core/achievements'
 import { addPlaza, assign, award, displayName, load, reconcile, removePlaza, rename, renamePlaza, setColor, setSeen, toggleWear, type Saved } from './core/saved'
 import { applyStatus, botsOf, openChat, readSlow, runOrca, STALE_MS, takeSnapshot, type Slow } from './orca/adapter'
+import { ownGuests, party, realPartyDeps, type PartyDeps } from './lan/party'
 import type { PlazaEdit, PlazaState } from './protocol'
 
 export type WorkerDeps = {
@@ -12,10 +13,11 @@ export type WorkerDeps = {
   clearInterval: (t: unknown) => void
   now: () => number
   timeZone: string
+  lan: Pick<PartyDeps, 'host' | 'join' | 'addresses'>
 }
 const realDeps = (): WorkerDeps => ({
   runOrca, setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: t => clearInterval(t as any),
-  now: () => Date.now(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+  now: () => Date.now(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, lan: realPartyDeps
 })
 
 // Fast tier (the inbox) runs on the timer; the slow tier (bot list, chats, runs, agents) only when this old.
@@ -72,7 +74,7 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
   let lastSig = ''
   let changed = true // whether the last refresh differed from the one before
   let timer: unknown
-  let last: Pick<PlazaState, 'snapshot' | 'progress' | 'errors'> | null = null
+  let last: Pick<PlazaState, 'snapshot' | 'progress' | 'errors'> | null = null, lastSaved: Saved | null = null
   let pending: Record<string, ItemId[]> = {}
   let chain: Promise<unknown> = Promise.resolve()
   let slow: Slow | null = null, slowAt = 0
@@ -86,8 +88,12 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
   const payload = (saved: Saved): PlazaState => {
     const newlyEarned = pending
     pending = {}
-    return { ...last!, saved, newlyEarned }
+    return { ...last!, saved, newlyEarned, room: room.state(), guests: room.guests(), moves: room.moves() }
   }
+  const room = party({ ...deps.lan, now: deps.now, setInterval: deps.setInterval, clearInterval: deps.clearInterval }, () => {
+    if (visible.size && last && lastSaved && !stopped) orca.panels.post('plaza.changed', payload(lastSaved))
+  }, moves => { if (visible.size && !stopped) orca.panels.post('room.moves', moves) })
+  const share = (saved: Saved) => { lastSaved = saved; if (last) room.share(ownGuests(last.snapshot.bots, saved, room.alias)) }
 
   async function refresh(slowEvery: number): Promise<PlazaState> {
     let snapshot: Snapshot, errors: string[]
@@ -122,6 +128,7 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
     }
     last = { snapshot: { ...snapshot, interactions, runs }, progress, errors }
     nick = new Map(snapshot.bots.map(b => [b.id, displayName(saved, b)]))
+    share(saved)
     attend()
     return payload(saved)
   }
@@ -179,7 +186,7 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
   // Live state between slow reads; the next poll publishes it, the status bar hears it now.
   const sub = orca.events.on('agent.status.changed', e => { if (slow && applyStatus(slow, e)) attend() })
   void poll() // the status bar runs the worker from Orca's start: read now, not a minute later
-  stop = () => { if (timer !== undefined) deps.clearInterval(timer); timer = undefined; visible.clear(); stopped = true; sub.dispose() }
+  stop = () => { if (timer !== undefined) deps.clearInterval(timer); timer = undefined; visible.clear(); stopped = true; sub.dispose(); room.stop() }
 
   orca.panels.handle('plaza.get', () => tracked(() => refresh(SLOW_VISIBLE_MS)))
   orca.panels.handle('plaza.visible', (input, ctx) => {
@@ -195,6 +202,7 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
     const saved = fn(await loadSaved(), input)
     await orca.storage.set('saved', saved as never)
     lastSig = '' // saved changed outside refresh
+    share(saved)
     if (last) orca.panels.post('plaza.changed', payload(saved))
     return { saved }
   }))
@@ -202,6 +210,17 @@ export default function activate(orca: OrcaWorkerApi, deps: WorkerDeps = realDep
     // Panel input: only a bot Orca listed may reach the CLI.
     if (!last?.snapshot.bots.some(b => b.id === input?.botId)) throw Object.assign(new Error(`unknown bot: ${String(input?.botId)}`), { code: 'invalid_params' })
     await openChat(orca, input.botId, { runOrca: deps.runOrca }, typeof input.chatId === 'string' ? input.chatId : undefined)
+    return null
+  })
+  orca.panels.handle('room.host', () => room.host())
+  orca.panels.handle('room.join', input => room.join(String(input?.code ?? ''), String(input?.address ?? '')))
+  orca.panels.handle('room.leave', () => room.leave())
+  orca.panels.handle('room.move', input => {
+    // Only bots Orca listed go out, under their alias; the message check in move() catches the rest.
+    const known = new Set(last?.snapshot.bots.map(b => b.id)), pos: Record<string, [number, number]> = {}
+    for (const [id, p] of Object.entries(input?.pos ?? {})) if (known.has(id) && Array.isArray(p)) pos[room.alias(id)] = [Math.round(p[0]), Math.round(p[1])]
+    const me = input?.me ? { ...input.me, x: Math.round(input.me.x), y: Math.round(input.me.y) } : null
+    room.move(pos, me)
     return null
   })
 }

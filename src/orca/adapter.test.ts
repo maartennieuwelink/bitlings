@@ -249,6 +249,8 @@ test('the CLI is ORCA_CLI_COMMAND unless that names the Orca app itself, then th
   assert.equal(cliPath({}, winExe, 'win32', () => false), 'orca')
   const macExe = '/Applications/Orca.app/Contents/MacOS/Orca'
   assert.equal(cliPath({ ORCA_CLI_COMMAND: macExe }, macExe, 'darwin', p => p === '/Applications/Orca.app/Contents/Resources/bin/orca'), '/Applications/Orca.app/Contents/Resources/bin/orca')
+  const helper = '/Applications/Orca.app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper'
+  assert.equal(cliPath({}, helper, 'darwin', p => p === '/Applications/Orca.app/Contents/Resources/bin/orca'), '/Applications/Orca.app/Contents/Resources/bin/orca')
   assert.equal(cliPath({}, '/usr/bin/node', 'linux', () => false), 'orca')
 })
 

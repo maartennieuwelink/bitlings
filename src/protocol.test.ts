@@ -3,7 +3,7 @@ import { emptyMessage, type PlazaState } from './protocol'
 
 const state = (bots: number, errors: string[] = []): PlazaState => ({
   snapshot: { bots: Array.from({ length: bots }, (_, i) => ({ id: `b${i}`, name: `B${i}`, state: 'idle', stateSince: 0 })), interactions: [], runs: [], takenAt: 0 },
-  saved: { version: 1, plazas: [{ id: 'main', name: 'My bots' }], assignment: {}, prefs: {} }, progress: {}, newlyEarned: {}, errors,
+  saved: { version: 1, plazas: [{ id: 'main', name: 'My bots' }], assignment: {}, prefs: {} }, progress: {}, newlyEarned: {}, errors, room: { mode: 'off' }, guests: [], moves: { pos: {}, avatars: [], live: [] },
 })
 
 test('no bots because the bot list failed says so, with the error as detail', () => {

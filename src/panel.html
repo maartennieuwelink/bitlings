@@ -17,8 +17,11 @@ button,input,select{font:inherit}
 .tab input{width:100%;min-width:0;background:#1b1b26;color:#fff;border:1px solid #ffd23f;padding:1px 3px}
 @keyframes blink{50%{opacity:.35}}
 .field{position:relative;flex:1 1 auto;min-height:260px}
-#c{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated;cursor:pointer}
+#c{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated;cursor:pointer;outline:none}
 .field.dim #c{filter:brightness(.6)}
+#say{position:absolute;left:8px;right:8px;bottom:8px;z-index:1;background:#1b1b26;color:#fff;border:2px solid #ffd23f;padding:4px 6px;box-shadow:3px 3px 0 #000;
+  &[hidden]{display:none}
+}
 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;text-shadow:1px 1px 0 #000;pointer-events:none}
 .empty[title]:not([title=""]){pointer-events:auto;cursor:help} /* the error tooltip; there are no cousins to click */
 .card{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;z-index:2;background:#2b2d5c;border-top:3px solid #ffd23f;padding:10px 12px;box-shadow:0 -4px 0 rgba(0,0,0,.35)}
@@ -56,11 +59,33 @@ button.it{cursor:pointer}
 .move select{flex:1;min-width:0;background:#1b1b26;color:#eee;border:1px solid #444}
 .err{color:#ff6b6b;margin-top:6px}
 .foot{color:#777;font-size:10px;padding:6px 10px}
+.together{margin-left:8px;background:none;border:1px solid #555;color:#aab;font-size:10px;padding:1px 5px;cursor:pointer;
+  &:hover{color:#fff}
+  &.on{border-color:#ffd23f;color:#ffd23f}
+}
+.room{padding:8px 10px;border-bottom:1px solid #333;background:#23232f;display:flex;flex-direction:column;gap:4px;
+  &[hidden]{display:none}
+  b{color:#ffd23f;user-select:all}
+  .btn{margin-top:4px;padding:4px}
+  .link{margin-left:0;align-self:flex-start}
+  .me{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:4px;
+    input{width:110px;background:#1b1b26;color:#fff;border:1px solid #444;padding:2px 4px}
+    button{width:14px;height:14px;border:2px solid #1b1b26;padding:0;cursor:pointer;
+      &.on{outline:2px solid #fff;outline-offset:1px}
+    }
+  }
+  .join{display:flex;gap:4px;align-items:stretch;
+    input{min-width:0;flex:1;background:#1b1b26;color:#fff;border:1px solid #444;padding:2px 4px}
+    [data-room-code]{flex:0 0 96px}
+    .btn{width:auto;margin:0;box-shadow:none}
+  }
+}
 </style></head>
 <body>
-<div class="top"><span>Bitlings</span><span id="count"></span></div>
+<div class="top"><span>Bitlings</span><span><span id="count"></span><button class="together" id="together" title="Walk together with someone on your network">Together</button></span></div>
+<div class="room" id="room" hidden></div>
 <div class="tabs" id="tabs"></div>
-<div class="field" id="field"><canvas id="c"></canvas><div class="empty" id="empty" hidden></div></div>
+<div class="field" id="field"><canvas id="c" tabindex="0" aria-label="The plaza"></canvas><input id="say" maxlength="120" placeholder="Say something · Enter to send, Esc to cancel" aria-label="Say something" hidden><div class="empty" id="empty" hidden></div></div>
 <div class="card" id="card" hidden></div>
 <div class="foot" id="foot" hidden>Some Orca data couldn't be read</div>
 <script type="module" src="./panel.ts"></script>
