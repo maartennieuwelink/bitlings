@@ -23,8 +23,11 @@ function setup(opts: { storage?: Record<string, any>; inbox?: any } = {}) {
     throw new Error('unexpected ' + args.join(' '))
   }
   const timers: { fn: () => void; ms: number }[] = []
+  const lan = { handlers: null as any, sent: [] as any[] }
+  const fakeRoom = { id: 'me', port: 4817, send: (b: unknown) => { lan.sent.push(b) }, close: () => {} }
   const deps = {
     runOrca, now: () => state.clock, timeZone: 'UTC',
+    lan: { host: (async (_c: string, h: any) => { lan.handlers = h; return fakeRoom }) as any, join: (async () => { throw new Error('no host') }) as any, addresses: () => ['192.168.1.21'] },
     setInterval: ((fn: () => void, ms: number) => { const t = { fn, ms }; timers.push(t); return t }) as any,
     clearInterval: ((t: any) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1) }) as any
   }
@@ -38,7 +41,7 @@ function setup(opts: { storage?: Record<string, any>; inbox?: any } = {}) {
     }
   }
   const mount = () => mountWorker({ default: (o: any) => activate(o, deps), deactivate }, { host })
-  return { state, timers, advance, mount, host, count }
+  return { state, timers, advance, mount, host, count, lan }
 }
 const settle = () => new Promise(r => setTimeout(r, 20))
 
@@ -318,5 +321,38 @@ test('a second chat of a bot that is already waiting does not notify again', asy
   const blocked = (sessionId: string, at: number) => w.emit('agent.status.changed', { workspaceId: null, paneKey: 'structured-agent-session-5aacb16b-6f4c-4b8d-8af2-1244ea8ccdcf:tab', state: 'blocked', receivedAt: at, mainAgent: { state: 'blocked', stateStartedAt: at }, sessionId })
   await blocked('s1', NOW); await blocked('s2', NOW + 1000); await settle()
   assert.equal(s.host.callsOf('notifications.show').length, 1)
+  await w.deactivate()
+})
+
+test('a room shares our bots without their Orca ids and shows visitors to the open panel', async () => {
+  const s = setup(); const w = await s.mount()
+  const { snapshot } = await w.request('plaza.get')
+  await w.request('plaza.visible', { visible: true })
+  const r = await w.request('room.host')
+  assert.equal(r.mode, 'hosting')
+
+  const shared = s.lan.sent.at(-1).bots
+  assert.equal(shared.length, snapshot.bots.length)
+  assert.ok(shared.every((g: any) => !snapshot.bots.some(b => b.id === g.id)))
+  assert.deepEqual(Object.keys(shared[0]).sort(), ['color', 'id', 'name', 'state', 'worn'])
+
+  s.lan.handlers.onMessage('peer1', { v: 1, bots: [{ id: 'a1', name: 'Pixel', state: 'idle', color: '#c77dff', worn: [] }] })
+  const post = w.posts.filter(p => p.event === 'plaza.changed').at(-1)!.payload as any
+  assert.deepEqual(post.guests.map((g: any) => g.id), ['peer1:a1'])
+  assert.equal(post.room.mode, 'hosting')
+  await assert.rejects(w.request('plaza.openChat', { botId: 'peer1:a1' }), /unknown bot/)
+
+  await w.request('room.move', { pos: { [snapshot.bots[0].id]: [10.4, -3.6], 'not-a-bot': [1, 1] }, me: { name: 'Joey', color: '#ff8a3d', x: 1.2, y: 2 } })
+  const moveMsg = s.lan.sent.at(-1)
+  assert.deepEqual(moveMsg.pos, { [shared[0].id]: [10, -4] }) // under its alias, rounded; unknown ids dropped
+  assert.deepEqual(moveMsg.me, { name: 'Joey', color: '#ff8a3d', x: 1, y: 2 })
+
+  s.lan.handlers.onMessage('peer1', { v: 1, pos: { a1: [5, 6] }, me: null })
+  s.timers.find(t => t.ms === 250)!.fn() // the room's flush timer
+  const moves = w.posts.filter(p => p.event === 'room.moves').at(-1)!.payload as any
+  assert.deepEqual(moves.pos, { 'peer1:a1': [5, 6] })
+
+  const j = await w.request('room.join', { code: 'K7MPX-3RQ9T', address: '192.168.1.20' })
+  assert.deepEqual(j, { mode: 'off', error: "Couldn't join: no host" })
   await w.deactivate()
 })

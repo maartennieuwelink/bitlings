@@ -73,17 +73,22 @@ export function setScene(w: World, scene: Scene): void {
   }
 }
 
+/** A cousin someone else moves: the player's keys (speed set), or a peer sharing where its bot is (speed closes the gap). */
+export interface Steer { x: number; y: number; speed?: number }
+const NO_STEER: ReadonlyMap<string, Steer> = new Map()
+const JUMP_PX = 150 // a shared position this far off is a jump (a tab switch, a resize), not a walk
+
 const find = (cs: Cousin[], id: string) => { for (const c of cs) if (c.botId === id) return c; return undefined }
 const BUBBLE: Partial<Record<BotState, 'typing' | 'alert' | 'sleep'>> = { working: 'typing', 'needs-you': 'alert', paused: 'sleep' }
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
 // Mutates the world and its cousins in place and returns the same object (allocation-light).
 /** holdId: a cousin that stands still (the one the user is looking at); if it's below holdMaxY (hidden by the card) it first walks up to it. */
-export function step(w: World, bots: Bot[], interactions: Interaction[], dtMs: number, nowMs: number, holdId: string | null = null, holdMaxY = Infinity): World {
+export function step(w: World, bots: Bot[], interactions: Interaction[], dtMs: number, nowMs: number, holdId: string | null = null, holdMaxY = Infinity, steer: ReadonlyMap<string, Steer> = NO_STEER): World {
   // A runner moves at most 4.5px per 50 ms, so it can't jump over a 6px bench leg or lamp foot between two checks.
   if (dtMs > MAX_STEP_MS) {
     const n = Math.ceil(dtMs / MAX_STEP_MS)
-    for (let k = 1; k <= n; k++) step(w, bots, interactions, dtMs / n, nowMs - dtMs + k * dtMs / n, holdId, holdMaxY)
+    for (let k = 1; k <= n; k++) step(w, bots, interactions, dtMs / n, nowMs - dtMs + k * dtMs / n, holdId, holdMaxY, steer)
     return w
   }
   const old = w.cousins
@@ -115,6 +120,16 @@ export function step(w: World, bots: Bot[], interactions: Interaction[], dtMs: n
     const c = cs[i], bot = bots[i], it = best[i]
     c.activity = bot.state
     c.bubble = null
+    const s = steer.get(c.botId)
+    if (s) {
+      c.seat = null
+      const kind = BUBBLE[bot.state]
+      if (kind) c.bubble = { kind }
+      let tx = clamp(s.x, MARGIN_PX, w.width - MARGIN_PX), ty = clamp(s.y, MARGIN_PX + SPRITE_H, w.height - MARGIN_PX)
+      if (s.speed === undefined && isBlocked(w, tx, ty)) [tx, ty] = escape(w, tx, ty) // the player walks into a prop and slides along it instead
+      c.targetX = tx; c.targetY = ty
+      continue
+    }
     if (bot.state !== 'paused' || it) c.seat = null
     if (it) {
       const otherId = it.fromBotId === c.botId ? it.toBotId : it.fromBotId
@@ -160,12 +175,16 @@ export function step(w: World, bots: Bot[], interactions: Interaction[], dtMs: n
   // pass 2: move
   const dt = dtMs / 1000
   for (let i = 0; i < cs.length; i++) {
-    const c = cs[i], other = partners[i]
+    const c = cs[i], other = partners[i], s = steer.get(c.botId)
     c.moving = false
+    if (s && s.speed === undefined && dist(c, { x: c.targetX, y: c.targetY }) > JUMP_PX) {
+      c.x = c.targetX; c.y = c.targetY; c.via = null
+      continue
+    }
     if (c.botId === holdId) {
       if (c.y <= holdMaxY) continue
       c.targetX = c.x; c.targetY = Math.max(holdMaxY, MARGIN_PX + SPRITE_H)
-    } else if (c.activity === 'idle' && c.targetX === c.x && c.targetY === c.y) {
+    } else if (!s && c.activity === 'idle' && c.targetX === c.x && c.targetY === c.y) {
       if (c.rest > 0) { // stand around, now and then looking the other way
         c.rest -= dtMs
         if (w.rng() < dt * 0.25) c.facing = c.facing > 0 ? -1 : 1
@@ -183,7 +202,7 @@ export function step(w: World, bots: Bot[], interactions: Interaction[], dtMs: n
     if (c.via && c.via.pts[0].x === c.x && c.via.pts[0].y === c.y) { c.via.pts.shift(); if (!c.via.pts.length) c.via = null }
     const gx = c.via ? c.via.pts[0].x : c.targetX, gy = c.via ? c.via.pts[0].y : c.targetY
     const dx = gx - c.x, dy = gy - c.y, d = Math.hypot(dx, dy)
-    const move = (other || c.botId === holdId ? RUN_PX_PER_S : WALK_PX_PER_S) * dt // the held one hurries out from under the card
+    const move = (s ? s.speed ?? Math.max(WALK_PX_PER_S, d * 3) : other || c.botId === holdId ? RUN_PX_PER_S : WALK_PX_PER_S) * dt // the held one hurries out from under the card
     let nx = gx, ny = gy
     if (d > move) { nx = c.x + (dx / d) * move; ny = c.y + (dy / d) * move }
     const wall = w.scene && blockAt(w.scene, nx, ny)

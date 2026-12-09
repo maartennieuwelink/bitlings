@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { createWorld, type World } from './sim'
-import { cloudAt, drawWorld, hitTest, shade, FIELD, type Env } from './render'
+import { cloudAt, drawWorld, hitTest, shade, wrap, FIELD, type Env } from './render'
 import { layoutScene } from './scene'
 
 const W = 300, H = 260
@@ -89,4 +89,22 @@ test('a stretching cousin stands one body row taller on the same feet', () => {
   const [still, stretched] = [top({}), top({ stretch: new Set(['a']) })]
   assert.equal(stretched[0], still[0] - 3)
   assert.equal(stretched[1], still[1])
+})
+
+test('wrap fills lines word by word, cuts a word too long for a line, and ends past three lines in an ellipsis', () => {
+  const fits = (n: number) => (t: string) => t.length <= n
+  assert.deepEqual(wrap('hello there friend', fits(11)), ['hello there', 'friend'])
+  assert.deepEqual(wrap('  spaced   out  ', fits(20)), ['spaced out'])
+  assert.deepEqual(wrap('abcdefghijkl', fits(5)), ['abcde', 'fghij', 'kl'])
+  assert.deepEqual(wrap('one two three four five six', fits(7)), ['one two', 'three', 'four…'])
+  assert.deepEqual(wrap('', fits(5)), [])
+})
+
+test('a figure that says something gets a speech box above its head, inside the field', () => {
+  const ctx = stubCtx(), w = worldAt([['a', 290, 120]])
+  drawWorld(ctx, w, {}, {}, {}, 0, 3, undefined, undefined, { say: new Map([['a', 'hello there, how is it going today?']]) })
+  const box = ctx.rects.find((r: number[], i: number) => ctx.styles[i] === '#fff' && r[2] > 40)
+  assert.ok(box, 'a wide white box')
+  assert.ok(box[1] + box[3] < 120 - 45, 'above the head')
+  assert.ok(box[0] + box[2] <= W, 'inside the field')
 })

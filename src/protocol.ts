@@ -1,6 +1,7 @@
 import type { Progress } from './core/achievements'
 import type { ItemId, Snapshot } from './core/model'
 import type { Saved } from './core/saved'
+import type { Avatar, Guest, Moves, RoomState } from './lan/party'
 
 export interface PlazaState {
   snapshot: Snapshot
@@ -10,6 +11,10 @@ export interface PlazaState {
   newlyEarned: Record<string, ItemId[]>
   /** One line per Orca source that failed this round; the rest of the data is still valid. */
   errors: string[]
+  room: RoomState
+  /** Bots visiting from other people in the room; ids are "peer:bot" and never match an Orca bot. */
+  guests: Guest[]
+  moves: Moves
 }
 
 /** What the plaza says when it has no bots: an error from `bot list` (detail for the tooltip), or the friendly empty state. */
@@ -40,8 +45,16 @@ declare module 'orca' {
     'plaza.edit': { input: PlazaEdit; output: { saved: Saved } }
     /** chatId: one of the bot's chats (a failed run's); its Home chat when absent. */
     'plaza.openChat': { input: { botId: string; chatId?: string }; output: null }
+    /** Each posts plaza.changed too; a failure comes back as mode 'off' with an error. */
+    'room.host': { input: undefined; output: RoomState }
+    'room.join': { input: { code: string; address: string }; output: RoomState }
+    'room.leave': { input: undefined; output: RoomState }
+    /** Where the open plaza's bots and the player's figure are, as offsets from the square's centre; sent a few times a second while in a room. */
+    'room.move': { input: { pos: Record<string, [number, number]>; me: Avatar | null }; output: null }
   }
   interface PluginPanelEvents {
     'plaza.changed': PlazaState
+    /** At most every 250 ms while peers move. */
+    'room.moves': Moves
   }
 }

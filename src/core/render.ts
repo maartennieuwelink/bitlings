@@ -121,7 +121,7 @@ const phaseOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++)
 
 /** Short-lived effects the panel asks for, by bot id: a jump with a ✓ (a finished run), a heart (petted), a rain cloud (an unseen failure),
  *  a look at the clipboard (a run skipped: nothing to do), a stretch (a run is about to start). */
-export interface Fx { cheer?: ReadonlySet<string>; heart?: ReadonlySet<string>; cloud?: ReadonlySet<string>; shrug?: ReadonlySet<string>; stretch?: ReadonlySet<string> }
+export interface Fx { cheer?: ReadonlySet<string>; heart?: ReadonlySet<string>; cloud?: ReadonlySet<string>; shrug?: ReadonlySet<string>; stretch?: ReadonlySet<string>; say?: ReadonlyMap<string, string> }
 const NO_FX: Fx = {}
 
 /** Vertical offset of the sprite: cheering cousins leap, walkers bob, working/chatting cousins hop, needs-you cousins jump, idlers breathe. */
@@ -141,6 +141,42 @@ function box(ctx: CanvasRenderingContext2D, w: World, cx: number, top: number, b
   ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, bw, bh)
   ctx.fillStyle = '#fff'; ctx.fillRect(x, y, bw, bh)
   return [x, y]
+}
+
+const SAY_W = 140, SAY_LINES = 3
+
+/** Words into lines that fit SAY_W; a word too long for a line is cut, and text past SAY_LINES ends in an ellipsis. */
+export function wrap(text: string, fits: (s: string) => boolean): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    while (!fits(word)) { // a long word: as much as fits on its own line
+      let n = word.length - 1
+      while (n > 1 && !fits(word.slice(0, n))) n--
+      if (line) { lines.push(line); line = '' }
+      lines.push(word.slice(0, n)); word = word.slice(n)
+    }
+    const next = line ? `${line} ${word}` : word
+    if (fits(next)) line = next
+    else { lines.push(line); line = word }
+  }
+  if (line) lines.push(line)
+  if (lines.length <= SAY_LINES) return lines
+  let last = lines[SAY_LINES - 1]
+  while (last && !fits(`${last}…`)) last = last.slice(0, -1)
+  return [...lines.slice(0, SAY_LINES - 1), `${last}…`]
+}
+
+/** What a player said, in a speech box with a tail pointing at its head. */
+function speech(ctx: CanvasRenderingContext2D, w: World, c: Cousin, top: number, text: string): void {
+  ctx.font = '9px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+  const lines = wrap(text, s => ctx.measureText(s).width <= SAY_W)
+  const bw = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width))) + 8, bh = lines.length * 11 + 5
+  const [x, y] = box(ctx, w, c.x, top - bh - 6, bw, bh)
+  const tx = Math.round(clamp(c.x, x + 3, x + bw - 6))
+  ctx.fillStyle = '#fff'; ctx.fillRect(tx, y + bh, 4, 2); ctx.fillRect(tx + 1, y + bh + 2, 2, 2)
+  ctx.fillStyle = '#111'
+  lines.forEach((l, i) => ctx.fillText(l, x + 4, y + 3 + i * 11))
 }
 
 function dots(ctx: CanvasRenderingContext2D, x: number, y: number, n: number): void {
@@ -230,6 +266,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, names: Record
   for (const c of byY) {
     const b = c.bubble, top = tops.get(c.botId)!
     drawFx(ctx, w, c, top, tMs, fx)
+    const said = fx.say?.get(c.botId)
+    if (said) { speech(ctx, w, c, top, said); continue }
     if (!b) continue
     if (b.kind === 'typing') {
       const [x, y] = box(ctx, w, c.x, top - 18, 22, 14); dots(ctx, x, y, 1 + Math.floor(tMs / 300) % 3)

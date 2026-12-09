@@ -1,7 +1,7 @@
 // The plaza panel: one World per plaza tab, the active one animated on a canvas, plus the cousin card.
 import { DEFAULT_ITEMS, inSeason, SEASON_ITEM, type Bot, type BotState, type ItemId } from './core/model'
 import { displayName, owns } from './core/saved'
-import { createWorld, setScene, step, MARGIN_PX, type World } from './core/sim'
+import { createWorld, setScene, step, MARGIN_PX, type Steer, type World } from './core/sim'
 import { layoutScene, lightAt, seasonAt } from './core/scene'
 import { buildSprite, colorFor, PALETTE } from './core/sprite'
 import { cloudAt, drawGround, drawSparkles, drawWorld, hitTest, paintSprite, type Env, type Fx } from './core/render'
@@ -9,6 +9,8 @@ import { today } from './core/today'
 import { emptyMessage, type PlazaEdit, type PlazaState } from './protocol'
 
 const MIN_FIELD_H = 260, SCALE = 3, HEARTBEAT_MS = 5000, SPARKLE_MS = 2000, WARMUP_MS = 15000
+const ME = 'me', MOVE_MS = 250, PLAYER_PX_PER_S = 60, DEFAULT_ME = 'Player'
+const SAY_MIN_MS = 4000, SAY_MS_PER_CHAR = 60, SAY_MAX_MS = 10_000
 const CHEER_MS = 1600, HEART_MS = 1500, SHRUG_MS = 3000, STRETCH_MS = 2 * 60_000, CLOUD_MAX_AGE_MS = 24 * 3_600_000
 const ITEMS: [ItemId, string, string][] = [
   ['santa', 'Santa', 'Free in winter'],
@@ -61,17 +63,34 @@ let primed = false
 const seenSent = new Set<string>() // failures already reported seen, so a re-render doesn't send it again
 let notice: { text: string; detail: string } | null = null // our own failure, shown in the muted footer
 let needGet = true, pointerDown = false
+let roomOpen = false, roomBusy = false
+let moves: PlazaState['moves'] = { pos: {}, avatars: [], live: [] }
+let me = { name: DEFAULT_ME, color: PALETTE[1] } // the player's own figure, shown while in a room
+let movePending = false, moveTimer: ReturnType<typeof setInterval> | undefined
+const keys = new Set<'left' | 'right' | 'up' | 'down'>()
+let saying: { text: string; until: number } | null = null
 let dpr = 1, raf = 0, heartbeat: ReturnType<typeof setInterval> | undefined, lastT = 0, running = false
 
 // ---------- data ----------
 const bots = () => state?.snapshot.bots ?? []
 const plazaOf = (id: string) => state?.saved.assignment[id] ?? state?.saved.plazas[0]?.id
-const plazaBots = (pid: string) => bots().filter(b => plazaOf(b.id) === pid)
-const names = () => Object.fromEntries(bots().map(b => [b.id, displayName(state!.saved, b)]))
+const guests = () => state?.guests ?? []
+const inRoom = () => !!state && state.room.mode !== 'off'
+const peerOf = (id: string) => id.slice(0, id.indexOf(':'))
+/** A peer sharing positions shows the bots on its open plaza only; one that isn't (panel closed) shows all, walking on their own. */
+const shownGuests = () => guests().filter(g => !moves.live.includes(peerOf(g.id)) || g.id in moves.pos)
+const figures = () => inRoom() ? [{ id: ME, name: me.name, color: me.color }, ...moves.avatars] : []
+const guestBots = (): Bot[] => [
+  ...shownGuests().map(g => ({ id: g.id, name: g.name, state: g.state, stateSince: 0 })),
+  ...figures().map(f => ({ id: f.id, name: f.name, state: 'idle' as const, stateSince: 0 })),
+]
+/** Visitors from the room walk on whichever plaza is open. */
+const plazaBots = (pid: string) => [...bots().filter(b => plazaOf(b.id) === pid), ...(pid === active ? guestBots() : [])]
+const names = () => Object.fromEntries([...bots().map(b => [b.id, displayName(state!.saved, b)]), ...guests().map(g => [g.id, g.name]), ...figures().map(f => [f.id, f.name])])
 const wornOf = (id: string): ItemId[] => inSeason(state?.saved.prefs[id]?.worn ?? [], env.season)
-const wornAll = () => Object.fromEntries(bots().map(b => [b.id, wornOf(b.id)]))
+const wornAll = () => Object.fromEntries([...bots().map(b => [b.id, wornOf(b.id)]), ...guests().map(g => [g.id, inSeason(g.worn, env.season)])])
 const colorOf = (id: string) => state?.saved.prefs[id]?.color ?? colorFor(id)
-const colorsAll = () => Object.fromEntries(bots().map(b => [b.id, colorOf(b.id)]))
+const colorsAll = () => Object.fromEntries([...bots().map(b => [b.id, colorOf(b.id)]), ...guests().map(g => [g.id, g.color]), ...figures().map(f => [f.id, f.color])])
 /** Only interactions between bots Orca still lists; a partner on another plaza becomes the remote bubble. */
 const interactions = () => {
   const ids = new Set(bots().map(b => b.id))
@@ -92,6 +111,7 @@ function worldFor(pid: string): World {
 
 function apply(next: PlazaState): void {
   state = next
+  moves = next.moves
   notice = null
   if (!state.saved.plazas.some(p => p.id === active)) active = state.saved.plazas[0].id
   for (const id of worlds.keys()) if (!state.saved.plazas.some(p => p.id === id)) worlds.delete(id)
@@ -116,11 +136,21 @@ function apply(next: PlazaState): void {
 
 /** A failure from the last day that the user hasn't opened the card for. */
 const unseenFailure = (b: Bot) => !!b.last && !b.last.ok && Date.now() - b.last.at < CLOUD_MAX_AGE_MS && b.last.at > (state?.saved.prefs[b.id]?.seen ?? -Infinity)
+const mySay = () => saying && saying.until > Date.now() ? saying.text : undefined
+/** Speech bubbles: the player's own, and those of peers still sharing where they are. */
+function says(): Map<string, string> {
+  const m = new Map<string, string>(), mine = mySay()
+  if (!inRoom()) return m
+  if (mine) m.set(ME, mine)
+  for (const a of moves.avatars) if (a.say && moves.live.includes(peerOf(a.id))) m.set(a.id, a.say)
+  return m
+}
+
 /** Live effects by bot id; expired ones are dropped. */
 function fxNow(t: number): Fx {
   const live = (m: Map<string, number>) => { for (const [id, until] of m) if (until <= t) m.delete(id); return new Set(m.keys()) }
   const soon = (b: Bot) => b.state === 'idle' && !!b.nextRunAt && b.nextRunAt > Date.now() && b.nextRunAt - Date.now() <= STRETCH_MS
-  return { cheer: live(cheerUntil), heart: live(heartUntil), shrug: live(shrugUntil), stretch: new Set(bots().filter(soon).map(b => b.id)), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
+  return { say: says(), cheer: live(cheerUntil), heart: live(heartUntil), shrug: live(shrugUntil), stretch: new Set(bots().filter(soon).map(b => b.id)), cloud: new Set(bots().filter(b => b.id !== open && unseenFailure(b)).map(b => b.id)) }
 }
 
 /** Opens the bot's Home chat in Orca, or the chat `chatId` names. */
@@ -158,6 +188,37 @@ function ground(w: World): HTMLCanvasElement | undefined {
   return groundCanvas
 }
 
+/** Peers' bots and figures go where their owners say; the player's figure goes where the keys point. */
+function steerFor(w: World): Map<string, Steer> {
+  const m = new Map<string, Steer>(), sq = w.scene?.square
+  if (!sq || !inRoom()) return m
+  for (const [id, [x, y]] of Object.entries(moves.pos)) m.set(id, { x: sq.cx + x, y: sq.cy + y })
+  for (const a of moves.avatars) m.set(a.id, { x: sq.cx + a.x, y: sq.cy + a.y })
+  const c = w.cousins.find(o => o.botId === ME)
+  if (c) {
+    const dx = +keys.has('right') - +keys.has('left'), dy = +keys.has('down') - +keys.has('up'), n = Math.hypot(dx, dy) || 1
+    m.set(ME, { x: c.x + dx / n * 12, y: c.y + dy / n * 12, speed: PLAYER_PX_PER_S })
+  }
+  return m
+}
+
+/** Where this plaza's own bots and the player stand, for the others in the room. */
+function sendMoves(): void {
+  if (!inRoom() || movePending) return
+  const w = worldFor(active), sq = w.scene?.square
+  if (!sq) return
+  const mine = new Set(bots().filter(b => plazaOf(b.id) === active).map(b => b.id)), pos: Record<string, [number, number]> = {}
+  let at: { x: number; y: number } | null = null
+  for (const c of w.cousins) {
+    if (mine.has(c.botId)) pos[c.botId] = [c.x - sq.cx, c.y - sq.cy]
+    else if (c.botId === ME) at = { x: c.x - sq.cx, y: c.y - sq.cy }
+  }
+  movePending = true
+  const say = mySay()
+  orca.plugin.request('room.move', { pos, me: at && { ...me, ...at, ...(say ? { say } : {}) } })
+    .catch(() => {}).finally(() => { movePending = false }) // a dropped update (rate limit) is fine: the next one says the same, newer
+}
+
 function draw(dt: number): void {
   const now = Date.now()
   if (now - envAt >= 1000) { const d = new Date(now); env = { light: lightAt(d), season: seasonAt(d) }; envAt = now }
@@ -165,7 +226,7 @@ function draw(dt: number): void {
   const w = state ? worldFor(active) : createWorld(canvas.clientWidth || 300, fieldH(), [], 1)
   // The cousin on the card holds still, above the card (feet, label and a little air).
   const card = $('card'), holdMaxY = open && !card.hidden ? card.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 16 : Infinity
-  if (state) step(w, plazaBots(active), interactions(), dt, Date.now(), open, holdMaxY)
+  if (state) step(w, plazaBots(active), interactions(), dt, Date.now(), open, holdMaxY, steerFor(w))
   const t = performance.now()
   drawWorld(ctx, w, names(), wornAll(), colorsAll(), t, SCALE, env, ground(w), state ? fxNow(t) : undefined)
   for (const [id, until] of sparkleUntil) {
@@ -212,7 +273,8 @@ canvas.addEventListener('click', e => {
       .then(ok => { if (ok && !seenSent.has(`${bot.id}:${at}`)) { seenSent.add(`${bot.id}:${at}`); edit({ op: 'seen', botId: bot.id, at }) } })
     return
   }
-  const hit = rained ?? hitTest(worldFor(active), e.offsetX, e.offsetY, SCALE) // a cloud without a chat opens its bot's card
+  const found = rained ?? hitTest(worldFor(active), e.offsetX, e.offsetY, SCALE) // a cloud without a chat opens its bot's card
+  const hit = bots().some(b => b.id === found) ? found : null // a visitor has no card
   if (hit !== open) wardrobeAll = false
   open = hit
   chatError = ''
@@ -237,7 +299,8 @@ const editing = (el: HTMLElement) => el.contains(document.activeElement) && /^(I
 
 function renderUI(): void {
   const s = state
-  $('count').textContent = s ? `${bots().length} bot${bots().length === 1 ? '' : 's'}` : ''
+  $('count').textContent = s ? `${bots().length} bot${bots().length === 1 ? '' : 's'}${guests().length ? ` · ${guests().length} visiting` : ''}` : ''
+  if (!editing($('room'))) renderRoom()
   if (s && !editing($('tabs'))) {
     const alert = new Set(bots().filter(b => b.state === 'needs-you').map(b => plazaOf(b.id)))
     setHtml($('tabs'), s.saved.plazas.map((p, i) => tabEdit === p.id
@@ -259,6 +322,39 @@ function renderUI(): void {
   foot.textContent = notice?.text ?? "Some Orca data couldn't be read"
   foot.title = notice?.detail ?? s?.errors.join('\n') ?? ''
   if (!editing($('card'))) renderCard()
+}
+
+function renderRoom(): void {
+  const r = state?.room ?? { mode: 'off' as const }, el = $('room')
+  $('together').classList.toggle('on', r.mode !== 'off')
+  el.hidden = !roomOpen && r.mode === 'off' && !r.error
+  const n = guests().length, visiting = `${n} bot${n === 1 ? '' : 's'} visiting`
+  const you = `<div class="me"><span class="muted">You</span><input data-me-name value="${esc(me.name)}" maxlength="24" aria-label="Your name">${PALETTE.map(c => `<button data-me-color="${c}" class="${c === me.color ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('')}</div>
+    ${r.mode !== 'off' ? '<div class="muted">Click the plaza, then walk with the arrow keys or WASD. Press Enter to say something.</div>' : ''}`
+  setHtml(el, roomBusy ? '<span class="muted">Connecting…</span>' : (r.mode === 'hosting' ? `<div>Hosting. Others join with code <b>${esc(r.code)}</b> and address <b>${esc(r.addresses[0] ?? 'this computer')}${r.port === 4817 ? '' : `:${r.port}`}</b></div>
+      ${r.addresses.length > 1 ? `<div class="muted">Other addresses of this computer: ${r.addresses.slice(1).map(esc).join(', ')}</div>` : ''}
+      <div class="muted">${visiting} · only people on your network can join</div><button class="link" data-room="leave">Stop hosting</button>`
+    : r.mode === 'joined' ? `<div>In the room at <b>${esc(r.address)}</b></div><div class="muted">${visiting}</div><button class="link" data-room="leave">Leave</button>`
+    : `<div class="muted">Walk on the same plaza with someone on your network. You walk around as your own figure. Your bots' names, colours, outfits, status and where they stand are shared, nothing else.</div>
+      <button class="btn" data-room="host">Host a room</button>
+      <div class="join"><input data-room-code placeholder="Code" maxlength="12" aria-label="Room code"><input data-room-addr placeholder="Address, e.g. 192.168.1.20" aria-label="Host address"><button class="btn" data-room="join">Join</button></div>
+      ${r.error ? `<div class="err">${esc(r.error)}</div>` : ''}`) + you)
+}
+
+function setMe(patch: Partial<typeof me>): void {
+  me = { ...me, ...patch }
+  orca.storage.set('avatar', me).catch(() => {})
+  renderRoom()
+}
+
+function room(req: Promise<unknown>): void {
+  roomBusy = true; renderRoom()
+  req.catch(err => { notice = { text: "Couldn't reach the room", detail: String(err?.message ?? err) } })
+    .finally(() => { roomBusy = false; renderUI() }) // the worker's plaza.changed brings the new room state
+}
+const joinRoom = () => {
+  const code = $('room').querySelector<HTMLInputElement>('[data-room-code]')?.value ?? '', address = $('room').querySelector<HTMLInputElement>('[data-room-addr]')?.value ?? ''
+  room(orca.plugin.request('room.join', { code, address }))
 }
 
 function spriteCanvas(color: string, worn: ItemId[], pose: 'stand' | 'sleep' | 'worried', px: number, rows = 15): HTMLCanvasElement {
@@ -382,6 +478,8 @@ $('tabs').addEventListener('dblclick', e => {
 document.addEventListener('keydown', e => {
   const t = e.target as HTMLInputElement
   if (t.tagName !== 'INPUT' || (e.key !== 'Enter' && e.key !== 'Escape')) return
+  if (t.closest('#room')) { if (e.key === 'Enter') t.dataset.meName !== undefined ? t.blur() : joinRoom(); return }
+  if (t.id === 'say') { if (e.key === 'Enter') say(t.value); closeSay(); e.preventDefault(); return }
   if (e.key === 'Enter') {
     const v = t.value.trim()
     if (t.dataset.tabInput === '+') { if (v) edit({ op: 'addPlaza', name: v }) }
@@ -407,6 +505,44 @@ $('card').addEventListener('click', e => {
     openChat(open, chat?.dataset.chat, msg => { chatError = `Couldn't open the chat: ${msg}`; renderCard() })
   }
 })
+$('together').addEventListener('click', () => { roomOpen = !roomOpen; renderRoom() })
+$('room').addEventListener('click', e => {
+  const act = (e.target as HTMLElement).closest<HTMLElement>('[data-room]')?.dataset.room
+  if (act === 'host') room(orca.plugin.request('room.host', undefined))
+  else if (act === 'join') joinRoom()
+  else if (act === 'leave') { roomOpen = false; room(orca.plugin.request('room.leave', undefined)) }
+  const color = (e.target as HTMLElement).closest<HTMLElement>('[data-me-color]')?.dataset.meColor
+  if (color) setMe({ color })
+})
+$('room').addEventListener('change', e => {
+  const t = e.target as HTMLInputElement
+  if (t.dataset.meName !== undefined) setMe({ name: t.value.trim() || DEFAULT_ME })
+})
+
+const KEYS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' }
+const steering = (e: KeyboardEvent) => inRoom() && Object.hasOwn(KEYS, e.key) && !typing(e) && !e.metaKey && !e.ctrlKey && !e.altKey
+function openSay(): void {
+  const input = $('say') as HTMLInputElement
+  keys.clear() // the figure stops while you type
+  input.value = ''; input.hidden = false; input.focus()
+}
+function closeSay(): void {
+  const input = $('say') as HTMLInputElement
+  input.hidden = true
+  canvas.focus() // back to walking
+}
+function say(text: string): void {
+  const t = text.trim().slice(0, 120)
+  if (t) saying = { text: t, until: Date.now() + Math.min(SAY_MAX_MS, SAY_MIN_MS + t.length * SAY_MS_PER_CHAR) }
+}
+$('say').addEventListener('blur', () => { ($('say') as HTMLInputElement).hidden = true })
+const typing = (e: KeyboardEvent) => /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && inRoom() && !typing(e) && !e.isComposing) { openSay(); e.preventDefault(); return }
+  if (steering(e)) { keys.add(KEYS[e.key]); e.preventDefault() }
+})
+document.addEventListener('keyup', e => { if (Object.hasOwn(KEYS, e.key)) keys.delete(KEYS[e.key]) })
+addEventListener('blur', () => keys.clear()) // a key let go in another window never sends keyup here
 $('card').addEventListener('change', e => {
   const sel = e.target as HTMLSelectElement
   if (sel.dataset.move !== undefined && open) { edit({ op: 'assign', botId: open, plazaId: sel.value }); sel.blur() }
@@ -422,19 +558,27 @@ function show(): void {
   get()
   visible(true)
   heartbeat = setInterval(() => { visible(true); if (needGet) get(); renderUI() }, HEARTBEAT_MS) // also refreshes the "12 min" durations
+  moveTimer = setInterval(sendMoves, MOVE_MS)
   lastT = performance.now()
   raf = requestAnimationFrame(frame)
 }
 function hide(): void {
   if (!running) return
   running = false
-  cancelAnimationFrame(raf); clearInterval(heartbeat)
+  cancelAnimationFrame(raf); clearInterval(heartbeat); clearInterval(moveTimer)
+  keys.clear()
   visible(false)
 }
 
 orca.plugin.on('plaza.changed', apply)
+orca.plugin.on('room.moves', m => { moves = m })
 document.addEventListener('visibilitychange', () => document.hidden ? hide() : show())
 addEventListener('pagehide', hide)
+orca.storage.get('avatar').then(a => {
+  const v = (a ?? {}) as { name?: unknown; color?: unknown }
+  if (typeof v.name === 'string' && v.name.trim()) me.name = v.name.trim().slice(0, 24)
+  if (typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color)) me.color = v.color
+}).catch(() => {})
 orca.storage.get('panel.ui').then(ui => {
   const u = (ui ?? {}) as { active?: string; open?: string | null }
   if (typeof u.active === 'string') active = u.active

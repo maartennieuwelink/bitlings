@@ -4,13 +4,14 @@ import type { Bot, BotState, Interaction, ItemId, RunRecord } from './core/model
 import type { Progress } from './core/achievements'
 import type { Saved } from './core/saved'
 import type { PlazaState } from './protocol'
+import type { Guest } from './lan/party'
 
 const NOW = Date.now(), MIN = 60_000, HOUR = 60 * MIN
 const bot = (id: string, name: string, state: BotState = 'idle', since = 12 * MIN): Bot => ({ id, name, state, stateSince: NOW - since })
 const prog = (have: Partial<Record<ItemId, number>> = {}): Partial<Record<ItemId, Progress>> =>
   ({ tophat: { have: have.tophat ?? 3, need: 10 }, glasses: { have: have.glasses ?? 0, need: 1 }, beanie: { have: have.beanie ?? 2, need: 7 }, headphones: { have: have.headphones ?? 0, need: 3 }, partyhat: { have: have.partyhat ?? 1, need: 1 }, crown: { have: have.crown ?? 14, need: 100 }, wizard: { have: have.wizard ?? 4, need: 30 }, bowtie: { have: have.bowtie ?? 2, need: 25 }, nightcap: { have: have.nightcap ?? 0, need: 1 }, earlybird: { have: have.earlybird ?? 0, need: 1 }, umbrella: { have: have.umbrella ?? 0, need: 1 }, coin: { have: have.coin ?? 3, need: 7 } })
 
-function plaza(opts: { bots: Bot[]; plazas?: [string, string][]; assignment?: Record<string, string>; interactions?: Interaction[]; runs?: RunRecord[]; prefs?: Saved['prefs']; progress?: PlazaState['progress']; errors?: string[] }): PlazaState {
+function plaza(opts: { bots: Bot[]; plazas?: [string, string][]; assignment?: Record<string, string>; interactions?: Interaction[]; runs?: RunRecord[]; prefs?: Saved['prefs']; progress?: PlazaState['progress']; errors?: string[]; room?: PlazaState['room']; guests?: Guest[]; moves?: PlazaState['moves'] }): PlazaState {
   const plazas = (opts.plazas ?? [['main', 'My bots']]).map(([id, name]) => ({ id, name }))
   return {
     snapshot: { bots: opts.bots, interactions: opts.interactions ?? [], runs: opts.runs ?? [], takenAt: NOW },
@@ -18,6 +19,9 @@ function plaza(opts: { bots: Bot[]; plazas?: [string, string][]; assignment?: Re
     progress: opts.progress ?? Object.fromEntries(opts.bots.map(b => [b.id, prog()])),
     newlyEarned: {},
     errors: opts.errors ?? [],
+    room: opts.room ?? { mode: 'off' },
+    guests: opts.guests ?? [],
+    moves: opts.moves ?? { pos: {}, avatars: [], live: [] },
   }
 }
 const stub = (state: PlazaState, storage: Record<string, any> = {}) => ({
@@ -63,6 +67,11 @@ export default defineCheck({
   'plaza-life': stub(plaza({
     bots: [crew[0], { ...crew[1], last: { at: NOW - 5 * MIN, ok: false } }, crew[2], { ...crew[3], last: { at: NOW - MIN, ok: true } }],
   })),
+  'together-hosting': stub(plaza({
+    bots: crew, room: { mode: 'hosting', code: 'K7MPX-3RQ9T', addresses: ['192.168.1.21'], port: 4817 },
+    guests: [{ id: 'p1:g1', name: 'Pixel', state: 'working', color: '#c77dff', worn: ['crown'] }, { id: 'p1:g2', name: 'Bolt', state: 'idle', color: '#2fc4b2', worn: ['glasses'] }],
+  })),
+  'together-join-failed': stub(plaza({ bots: crew, room: { mode: 'off', error: "Couldn't join: host closed the connection (wrong code?)" } })),
   'no-bots': stub(plaza({ bots: [] })),
   'bot-list-failed': stub(plaza({ bots: [], errors: ['bot list: orca exited with code 1'] })),
 })
