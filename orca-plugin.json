@@ -9,6 +9,18 @@
     "path": "docs/cover.png",
     "alt": "Nine Bitlings gathered around a fountain in a pixel-art park, wearing hats, glasses and a crown, under the title Bitlings."
   },
+  "screenshots": [
+    {
+      "path": "docs/screenshots/store-plaza.png",
+      "alt": "Bots on a snowy plaza with a rain cloud over a failed run, two bots chatting at the fountain, and a bot's card with its wardrobe and runs.",
+      "caption": "Your bots on the plaza, chatting, and a bot's card"
+    },
+    {
+      "path": "docs/screenshots/store-plazas.png",
+      "alt": "A Work tab flashing because a bot there needs you, a bot chatting with one on another plaza, and bots wearing newly earned items.",
+      "caption": "Several plazas, alerts, and newly earned items"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.290"
   },
