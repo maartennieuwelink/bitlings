@@ -32,8 +32,10 @@ export function cliPath(env = process.env, exe = process.execPath, platform = pr
   const set = env.ORCA_CLI_COMMAND
   if (set && !same(set, exe)) return set
   const { dirname, join } = win ? win32 : posix
+  // On macOS the worker runs as Orca.app/Contents/Frameworks/Orca Helper.app/..., so take the outermost .app.
+  const app = exe.indexOf('.app/Contents/')
   const bundled = platform === 'darwin'
-    ? join(dirname(exe), '..', 'Resources', 'bin', 'orca')
+    ? join(app >= 0 ? exe.slice(0, app + '.app/Contents'.length) : join(dirname(exe), '..'), 'Resources', 'bin', 'orca')
     : join(dirname(exe), 'resources', 'bin', win ? 'orca.exe' : 'orca')
   return exists(bundled) ? bundled : 'orca'
 }
